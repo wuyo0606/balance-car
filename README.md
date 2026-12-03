@@ -51,7 +51,7 @@ git push -u origin main
 
 - Target branches: `main`
 - ✅ Require a pull request before merging（Required approvals 设 **1**）
-- ✅ Require status checks to pass（勾上 `CI / 静态检查` 和 `CI / 构建`）
+- ✅ Require status checks to pass（勾上 `guard`、`build`、`review` 三个检查）
 - ✅ Block force pushes
 
 > 这一条是整个方案的支点。没有它，AI 没有任何东西可审查。

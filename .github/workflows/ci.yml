@@ -15,7 +15,6 @@ concurrency:
 
 jobs:
   guard:
-    name: 静态检查
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -29,7 +28,6 @@ jobs:
         run: bash .github/scripts/guard.sh
 
   build:
-    name: 构建
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

@@ -25,7 +25,7 @@
 |---|---|---|
 | Require a pull request before merging | ✅ | 支点：没有 PR，AI 无处下手 |
 | Required approvals | 0（暂时） | 队友都有账号后改成 1，见下 |
-| Require status checks to pass | ✅ `静态检查`、`构建`、`review` | 检查不过不能合 |
+| Require status checks to pass | ✅ `guard`、`build`、`review` | 检查不过不能合 |
 | Require branches to be up to date | ✅ | 防止"你测的是旧代码" |
 | Block force pushes | ✅ | 防止历史被改写 |
 | Allow deletions | ❌ | 防止 main 被删 |
@@ -35,8 +35,8 @@
 ```bash
 gh api -X PUT repos/wuyo0606/balance-car/branches/main/protection \
   -F required_status_checks.strict=true \
-  -f 'required_status_checks.contexts[]=静态检查' \
-  -f 'required_status_checks.contexts[]=构建' \
+  -f 'required_status_checks.contexts[]=guard' \
+  -f 'required_status_checks.contexts[]=build' \
   -f 'required_status_checks.contexts[]=review'
 ```
 
@@ -100,7 +100,7 @@ GitHub 不允许自己批准自己的 PR，所以人数不够时设 1 会把人�
 | CI 一直 queued | 私有库并发/分钟数用尽 | 改回公开库，或先只留 `guard` |
 | 评论发不出去（403） | Workflow permissions 是只读 | Settings → Actions → General → Read and write |
 | 从 fork 来的 PR 没有 AI 评论 | `pull_request` 事件对 fork 的 token 是只读 | 队内**不要用 fork 流程**，直接在仓库开分支 |
-| 检查卡在 "Expected — Waiting" | 必需检查的名字写错了 | 按第二节核对检查名 |
+| 检查卡在 "Expected — Waiting" | 必需检查的名字写错了 | 名字必须是 `guard` / `build` / `review`（中文名会被编码搞坏，所以刻意用英文） |
 | hook 不生效 | Windows 下 CRLF | 用 Git Bash 写，确保 LF；`git config --global core.autocrlf input` |
 | 整个文件被标成修改 | 换行符不一致 | 已用 `.gitattributes` 锁 `eol=lf`；已出问题的：`git add --renormalize .` |
 
