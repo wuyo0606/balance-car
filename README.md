@@ -10,20 +10,24 @@
 | 场景 | 谁做 | 结果 |
 |---|---|---|
 | 有人往 `main` 直接提交 | 本地 hook + CI | 直接拒绝 |
-| 有人提了 PR | AI（GitHub Models 免费额度） | 30 秒内出一条固定格式的审查评论：改了什么 / 影响面 / 风险 / 必须修的 / 结论 |
+| 有人提了 PR | AI（免费模型接口，服务商可换） | 30 秒内出一条固定格式的审查评论：改了什么 / 影响面 / 风险 / 必须修的 / 结论 |
 | 有人提交了构建产物、大文件、密钥 | CI 静态检查 | 变红，拦住 |
 
-**成本 0 元，不需要任何 API key，代码不出 GitHub。**
+**成本 0 元**：模型侧用免费额度（需要一个免费 key，不配也能跑，只是没有 AI 意见）。
 
 ---
 
-## 5 步上线（约 10 分钟）
+## 现状：仓库已经建好了
 
-### 1. 建一个**私有**仓库
+**<https://github.com/wuyo0606/balance-car>** —— 公开库，`main` 已开分支保护
+（必须 PR + 检查全绿 + 禁强推 + 禁删除）。
 
-`github.com/new` → 名字随意 → **Private** → 不要勾任何初始化文件。
+- **队友加入**：把自己的 GitHub 用户名发给队长 → 队长在 `Settings → Collaborators` 添加 → 你接受邀请。
+- **想改成私有库**：`Settings → General → Danger Zone → Change visibility`。照样能用，只是 Actions 变成每月 2000 分钟。
+- **想换队名**：`gh repo rename 新名字`（GitHub 会自动跳转旧地址，链接不会失效）。
 
-> 为什么必须私有：比赛代码公开等于送人。私有库自带每月 2000 分钟 Actions，够用。
+下面 2~5 步是**当初怎么配的**，留作备查 —— 已经配好，不用重做。
+
 
 ### 2. 把本目录的内容推到仓库根目录
 
@@ -124,8 +128,9 @@ git push -u origin HEAD
 
 | 东西 | 免费额度 | 说明 |
 |---|---|---|
-| 私有库 Actions | 2000 分钟/月 | [计费按 job 分钟向上取整](https://github.com/orgs/community/discussions/156389)，每个 PR 约 2 分钟 → 每月约 1000 个 PR |
-| GitHub Models | 免费，低档约 15 次/分、150 次/天 | [官方](https://github.blog/ai-and-ml/llms/solving-the-inference-problem-for-open-source-ai-projects-with-github-models/)：仓库自带 token 加 `models: read` 即可调用 |
+| 公开库 Actions | **免费、不限分钟** | 当前就是这个状态，随便跑 |
+| 私有库 Actions | 2000 分钟/月 | [按 job 分钟向上取整](https://github.com/orgs/community/discussions/156389)，每个 PR 约 3 分钟 → 每月约 650 个 PR |
+| 模型调用 | 免费额度（按服务商） | 默认智谱 GLM-4-Flash；一个 PR 调一次，超了只影响那一轮 |
 | Copilot code review | **要付费，Free 档不含** | [官方](https://docs.github.com/en/copilot/concepts/agent-capabilities/agent-powered-workflows-and-operations/code-review)，所以别指望它 |
 | CodeRabbit 等 | 试用后按文件计费 | $0.25/文件，比赛期会烧起来 |
 

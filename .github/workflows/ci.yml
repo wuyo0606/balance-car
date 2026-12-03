@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 
-# 同一分支连续推，取消上一轮，省分钟数（私有库每月只有 2000 分钟）
+# 同一分支连续推，取消上一轮，省 runner 时间
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true

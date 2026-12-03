@@ -204,10 +204,15 @@ if __name__ == "__main__":
         detail = e.read().decode("utf-8", "replace")[:300]
         msg = "AI 审查没有跑起来：`HTTP %s` — %s" % (e.code, detail)
         print(msg, file=sys.stderr)
-        # 403/401 多半是没给 models: read 权限
+        # 常见原因是 key 无效/过期，或当天额度用完
         hint = ""
         if e.code in (401, 403):
-            hint = "\n\n大概率是 workflow 里少了 `permissions: models: read`，或模型 id 写错了。"
+            hint = (
+                "\n\n多半是 `AI_KEY` 无效（复制时带了空格、或 key 被删了）。"
+                "去 Settings → Secrets 重新配一次，见 `docs/SETUP.md` 第三节。"
+            )
+        elif e.code == 429:
+            hint = "\n\n当天免费额度用完了，明天重置；急用可以换一个服务商（改 `AI_ENDPOINT` / `AI_MODEL`）。"
         try:
             upsert(MARK + "\n\n" + msg + hint)
         except Exception:
