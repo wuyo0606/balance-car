@@ -1,8 +1,8 @@
-# 【自定义名称】· AI 协作手册
+# \awa/ · AI 协作手册
 
 > 给队里**每一个人**看的，包括不写代码的人。读完你会知道：代码怎么进 GitHub、谁来看、出问题怎么办。
 >
-> 队名：**自定义名称**（GitHub 仓库名只能是英文字母数字，所以仓库 id 叫 `balance-car`，队名放在仓库描述里）
+> 队名：**\awa/**（GitHub 仓库名只能是英文字母数字，所以仓库 id 叫 `balance-car`，队名显示在仓库描述里）
 >
 > 队里用 **WorkBuddy** 和 **DSH** 写代码，两个都接好了，见第 4 节。
 >
@@ -25,6 +25,58 @@ AI 写代码  →  一条命令上传  →  自动开 PR  →  人 + AI 各看�
 
 **没有"AI 直接改主干"这条路。** 不是不信 AI，是比赛期间一次错误合并的代价是半天定位时间，
 而看一个 PR 只要 30 秒。
+
+---
+
+## 0.5 开始之前：先自己确认三件事
+
+> **这一节每个队友自己做，别等队长。队长装不了你电脑上的东西，也不知道你有没有账号。**
+
+### ① 你有没有 GitHub 账号
+
+打开 <https://github.com>，看右上角是不是你的头像。
+
+| 你的情况 | 怎么做 |
+|---|---|
+| 有头像 | 点右上角头像看你的**用户名**（`github.com/` 后面那一串），发给队长 |
+| 没有 | 点 **Sign up** 注册：邮箱 → 密码 → 验证码，约 2 分钟 |
+
+> 用户名 ≠ 昵称 ≠ 邮箱。发错了队长邀请不到你，只会一直等。
+
+### ② 你有没有装 Git
+
+打开终端敲：
+
+```bash
+git --version
+```
+
+- 显示 `git version 2.x.x`（2.20 以上即可）→ 有了，跳到 ③
+- 显示"不是内部或外部命令"/`command not found` → **自己装**：
+
+| 系统 | 怎么装 |
+|---|---|
+| Windows | <https://git-scm.com/download/win>，下载后一路默认（**安装包自带 Git Bash，必须留**） |
+| Windows 一行命令 | `winget install --id Git.Git -e` |
+| macOS | `brew install git` |
+
+### ③ 装完自己验一遍
+
+```bash
+git --version                  # 要有版本号
+bash --version                 # 要有版本号（Windows 用 Git Bash 敲）
+git config --global user.name  # 空的话，按第 2.0 节配一次
+```
+
+三项都出东西了，再把用户名发给队长。**这三步没做完就去找队长，队长也只能让你重来一遍。**
+
+### ④ 队长收到用户名之后（给队长看）
+
+1. 打开 <https://github.com/wuyo0606/balance-car/settings/access> → **Add people**
+2. 输入队友用户名 → 选 **Write** 权限 → 发送邀请
+3. 队友在**邮箱**里点接受（GitHub 会发一封 "You've been invited to collaborate"）
+
+队友第一次上传时，GitHub 会弹浏览器让你授权登录一次，点同意就好。
 
 ---
 

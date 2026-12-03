@@ -1,9 +1,9 @@
-# gh-team-kit —— 一个 0 元的「AI 仓库守门员」
+# \awa/ · gh-team-kit —— 一个 0 元的「AI 仓库守门员」
 
 > **第一次来？先读 [`START-HERE.md`](START-HERE.md)。** 那份是给全队看的说明书，
 > 这份是技术版快速开始（配置、参数、排错细节）。
 
-给比赛队伍用：多人、代码全由 AI 写、没有预算、仓库还没建。
+给比赛队伍 **\awa/** 用：多人、代码全由 AI 写、没有预算。仓库已经建好，见下方「现状」。
 
 它不替你们写代码，也不替你们合并。它做三件事：
 
@@ -22,7 +22,7 @@
 **<https://github.com/wuyo0606/balance-car>** —— 公开库，`main` 已开分支保护
 （必须 PR + 检查全绿 + 禁强推 + 禁删除）。
 
-- **队友加入**：把自己的 GitHub 用户名发给队长 → 队长在 `Settings → Collaborators` 添加 → 你接受邀请。
+- **队友加入**：先按 `START-HERE.md` 的 **0.5 节**自查（有账号吗、装了 Git 吗）→ 把用户名发给队长 → 队长在 `Settings → Collaborators` 添加 → 你接受邮箱邀请。
 - **想改成私有库**：`Settings → General → Danger Zone → Change visibility`。照样能用，只是 Actions 变成每月 2000 分钟。
 - **想换队名**：`gh repo rename 新名字`（GitHub 会自动跳转旧地址，链接不会失效）。
 
