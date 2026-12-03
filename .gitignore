@@ -11,6 +11,19 @@ Release/
 *.hex
 *.map
 
+# Keil MDK（本队固件是 .uvprojx 工程，中间文件全在 Objects/ 与 Listings/ 下）
+# 只按扩展名过滤会漏掉 .axf / .crf / .dep / .lnp / .lst / .build_log.htm，
+# 其中 .build_log.htm 带编译时间戳，每次编译都变，会制造无意义的 diff。
+Objects/
+Listings/
+*.axf
+*.crf
+*.dep
+*.lnp
+*.lst
+*.uvguix.*
+*.scvd
+
 # Python
 __pycache__/
 *.py[cod]
