@@ -205,6 +205,19 @@ Agent 不会"记住"你说的话，它只读**仓库里的文件**。这些文�
 - **规则要改，只改 `AGENTS.md` 一处**，别去改那五份入口文件。
 - 新来的队友，装好工具、clone 下来，什么都不用配，规则自动生效。
 
+### 4.0 先把「给 AI 的开工包」丢给它
+
+`ai-onboard/` 是**专门写给 AI 看的**（不是给人看的）：三条铁律、命令卡、自检脚本、真踩过的坑。
+
+新接一个 AI 时，让它先读 `ai-onboard/README.md`，再跑一次自检：
+
+```bash
+bash ai-onboard/selfcheck.sh        # PowerShell: powershell -File ai-onboard\selfcheck.ps1
+```
+
+它会打印 `16 OK / 0 FAIL` 这样的结果，缺什么当场告诉你。配套的 `另一个AI的说明包.zip`
+就是这个目录 + `AGENTS.md`，解压后可以直接丢给别的 AI。
+
 ### 4.1 在 WorkBuddy 里
 
 打开仓库目录，`.codebuddy/rules/team.md` 会自动加载。然后直接说：
