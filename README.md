@@ -26,10 +26,14 @@
 - **想改成私有库**：`Settings → General → Danger Zone → Change visibility`。照样能用，只是 Actions 变成每月 2000 分钟。
 - **想换队名**：`gh repo rename 新名字`（GitHub 会自动跳转旧地址，链接不会失效）。
 
-下面 2~5 步是**当初怎么配的**，留作备查 —— 已经配好，不用重做。
+### 当初是怎么配的（留作备查，不用重做）
 
+### 1. 建仓库 ✅
 
-### 2. 把本目录的内容推到仓库根目录
+已建：`wuyo0606/balance-car`，公开库。
+
+### 2. 把本目录的内容推到仓库根目录 ✅
+
 
 ```bash
 mkdir my-bot && cd my-bot && git init -b main
@@ -50,7 +54,7 @@ git push -u origin main
 仓库 **Settings → Rules → Rulesets → New branch ruleset**：
 
 - Target branches: `main`
-- ✅ Require a pull request before merging（Required approvals 设 **1**）
+- ✅ Require a pull request before merging（Required approvals 现在设 **0**：队友账号还没加，设 1 会把所有人锁死；等都加进来再改 1）
 - ✅ Require status checks to pass（勾上 `guard`、`build`、`review` 三个检查）
 - ✅ Block force pushes
 
