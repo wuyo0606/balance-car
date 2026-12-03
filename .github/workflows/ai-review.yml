@@ -7,7 +7,6 @@ on:
 permissions:
   contents: read
   pull-requests: write
-  models: read          # 关键：没有这行，调 GitHub Models 会 403
 
 concurrency:
   group: ai-review-${{ github.event.pull_request.number }}
@@ -32,6 +31,10 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          # 想换模型：仓库 Settings → Variables 里加一个 AI_MODEL 即可，不用改代码
-          AI_MODEL: ${{ vars.AI_MODEL || 'openai/gpt-4o-mini' }}
+          # 模型 key：仓库 Settings → Secrets and variables → Actions → New repository secret
+          # 名字必须叫 AI_KEY。没配也不会红，只会在 PR 上说明"未启用"。
+          AI_KEY: ${{ secrets.AI_KEY }}
+          # 想换模型/换服务商：在 Settings → Variables 里加 AI_ENDPOINT / AI_MODEL，不用改代码
+          AI_ENDPOINT: ${{ vars.AI_ENDPOINT }}
+          AI_MODEL: ${{ vars.AI_MODEL }}
         run: python .github/scripts/ai_review.py

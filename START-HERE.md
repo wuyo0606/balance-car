@@ -3,6 +3,9 @@
 > 给队里**每一个人**看的，包括不写代码的人。读完你会知道：代码怎么进 GitHub、谁来看、出问题怎么办。
 >
 > 队里用 **WorkBuddy** 和 **DSH** 写代码，两个都接好了，见第 4 节。
+>
+> 仓库地址：<https://github.com/wuyo0606/balance-car>
+
 
 ---
 
@@ -172,16 +175,26 @@ Agent 不会"记住"你说的话，它只读**仓库里的文件**。这些文�
 
 ---
 
-## 5. 第一次配置（仓库管理员做一次，20 分钟）
+## 5. 仓库已经建好了（核对用）
 
-按 `docs/SETUP.md` 走。核心只有三步：
+**仓库地址：<https://github.com/wuyo0606/balance-car>** —— 公开库，`main` 已开分支保护。
 
-1. **建私有仓库**（Free 计划私有库有 2000 分钟/月 Actions，够用）
-2. **把本套件推到仓库根目录**
-3. **开分支保护**：`main` 必须走 PR、CI 通过、禁 force push
+已经做过的三件事（不用重做）：
 
-第 3 步别跳过。前面所有设计（ship.sh 开分支、pre-commit 拦 main）都建立在"main 推不上去"之上；
-分支保护一关，等于全部失效。
+1. ✅ 建仓库（公开库 → Actions 免费不限量）
+2. ✅ 把本套件推到根目录
+3. ✅ 开分支保护：`main` 必须走 PR、三个检查全绿才能合、禁 force push、禁删除
+
+**还差两件事，队长各做一次：**
+
+1. **加队友**：队友先注册 GitHub，把用户名发给你 → 你在仓库 `Settings → Collaborators` 里添加 → 队友接受邀请邮件。
+2. **配 AI 审查的 key**（可选，但不配就没有 AI 意见）：
+   去 <https://open.bigmodel.cn> 注册拿免费 key → 仓库 `Settings → Secrets and variables → Actions`
+   → `New repository secret` → 名字填 `AI_KEY` → 值粘贴 key。见 `docs/SETUP.md` 第三节。
+
+> 第 3 步别跳过。前面所有设计（ship.sh 开分支、pre-commit 拦 main）都建立在"main 推不上去"之上；
+> 分支保护一关，等于全部失效。
+
 
 ---
 
