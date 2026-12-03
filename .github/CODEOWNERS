@@ -1,0 +1,11 @@
+# 谁必须 review 哪些目录。
+# 格式：路径   @用户名
+# 注意：写了自己的用户名，自己的 PR 不会被自己卡住（GitHub 会豁免作者本人）。
+
+# 全局兜底：任何改动至少一个人看
+*                       @your-name
+
+# 关键路径：必须指定的人看（把 @your-name 换成队里最懂这块的人）
+# /firmware/control/    @control-owner
+# /firmware/drivers/    @driver-owner
+# /.github/             @your-name

@@ -1,0 +1,10 @@
+---
+description: 本仓库的团队规则（AI 必读）
+alwaysApply: true
+---
+
+先完整读根目录 **AGENTS.md**，再动手。
+
+- 改完代码执行 `scripts/ship.sh "<类型: 一句话>"` 上传，**不要自己 push 到 main**。
+- 编译不过不许上传。
+- 一个 PR 只做一件事，不要顺手重构或格式化没改过的文件。

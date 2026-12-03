@@ -1,0 +1,10 @@
+# 统一换行，避免 Windows / Mac 之间整个文件都被标记为修改
+* text=auto eol=lf
+
+# 二进制，别做文本 diff
+*.png  binary
+*.jpg  binary
+*.pdf  binary
+*.bin  binary
+*.hex  binary
+*.elf  binary

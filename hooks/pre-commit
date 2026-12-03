@@ -1,0 +1,33 @@
+#!/bin/sh
+# 本地守门：防止直接往 main 提交、防止大文件和密钥。
+# 安装：cp hooks/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+# 应急绕过：ALLOW_MAIN=1 git commit ...（绕过提交仍会被 CI 的 guard.sh 抓到）
+
+branch=$(git rev-parse --abbrev-ref HEAD)
+
+if [ "$branch" = "main" ] || [ "$branch" = "master" ]; then
+  if [ "${ALLOW_MAIN:-0}" != "1" ]; then
+    echo "✗ 不要直接提交到 $branch。"
+    echo "  先开分支： git switch -c feat/短描述"
+    echo "  确实要直推： ALLOW_MAIN=1 git commit ..."
+    exit 1
+  fi
+fi
+
+# 大文件
+for f in $(git diff --cached --name-only --diff-filter=ACM); do
+  [ -f "$f" ] || continue
+  size=$(wc -c <"$f" | tr -d ' ')
+  if [ "$size" -gt 5242880 ]; then
+    echo "✗ $f 有 $((size / 1024 / 1024))MB，超过 5MB。构建产物不要提交。"
+    exit 1
+  fi
+done
+
+# 密钥
+if git diff --cached | grep -qE '^\+[^+].*(AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36}|sk-[A-Za-z0-9]{20,}|BEGIN (RSA|OPENSSH|EC|PRIVATE) PRIVATE KEY)'; then
+  echo "✗ 暂存区里疑似有密钥。删掉再提交，或改用 .env（已在 .gitignore）。"
+  exit 1
+fi
+
+exit 0
