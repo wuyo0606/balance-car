@@ -18,9 +18,10 @@ while IFS= read -r f; do
 done < <(git ls-files)
 
 # ---- 2. 不该进仓库的二进制 ----
+# .axf 是 Keil MDK 的可执行输出（相当于 .elf），同样不能提交。
 while IFS= read -r f; do
   case "$f" in
-    *.o|*.elf|*.bin|*.hex|*.map)
+    *.o|*.elf|*.axf|*.bin|*.hex|*.map)
       note "$f 是构建产物，不该提交。执行：git rm --cached \"$f\""
       ;;
   esac
