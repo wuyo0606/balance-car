@@ -1,13 +1,20 @@
 #!/usr/bin/env python3
 """PR 自动审查 —— 零成本版。
 
-用仓库自带的 GITHUB_TOKEN 调 GitHub Models 的免费额度：不需要 API key、
-不需要第三方服务、代码不出 GitHub。
+用一个免费的 OpenAI 兼容模型接口审 PR。默认智谱 GLM-4-Flash（长期免费额度），
+也可以换成硅基流动/通义/DeepSeek 等任何 OpenAI 兼容端点，只改三个变量：
+  AI_KEY      模型的 key（放仓库 Settings → Secrets → Actions，别写进代码）
+  AI_ENDPOINT 接口地址（不填用默认）
+  AI_MODEL    模型名（不填用默认）
+
+为什么不再用 GitHub Models：该服务已于 2026-07-30 全面下线
+（https://docs.github.com/en/github-models），老版本会只拿到一句 "OK"。
 
 设计取舍（都是被现实逼出来的）：
   * 输出固定五段、有字数上限 —— 防"误报疲劳"。审查意见一多，队友就会关掉它。
   * 同一个 PR 只维护一条评论（带 MARK 标记），每次更新而不是追加。
   * 任何失败都不让 workflow 变红，只在 PR 里留一条说明 —— 工具不能挡住写代码的人。
+  * 没配 key 就明说"没配"，不要假装审过了。
 """
 
 import json
@@ -17,14 +24,19 @@ import urllib.error
 import urllib.request
 
 GH = "https://api.github.com"
-MODELS = "https://models.github.ai/inference"
+# OpenAI 兼容的 chat completions 地址。默认智谱 GLM-4-Flash（免费额度、国内直连）。
+# 注意用 `or`：workflow 里变量没配时会传空字符串，空字符串不能覆盖默认值。
+MODELS = (
+    os.environ.get("AI_ENDPOINT") or "https://open.bigmodel.cn/api/paas/v4/chat/completions"
+)
+AI_KEY = os.environ.get("AI_KEY", "").strip()
 MARK = "<!-- ai-review:v1 -->"
 MAX_DIFF_CHARS = int(os.environ.get("MAX_DIFF_CHARS", "24000"))
 
 TOKEN = os.environ.get("GITHUB_TOKEN", "")
 REPO = os.environ.get("GITHUB_REPOSITORY", "")
 PR = os.environ.get("PR_NUMBER", "")
-MODEL = os.environ.get("AI_MODEL", "openai/gpt-4o-mini")
+MODEL = os.environ.get("AI_MODEL") or "glm-4-flash"
 
 SYSTEM = """你是这个仓库的代码审查者。
 
@@ -90,7 +102,7 @@ def ask(prompt):
         MODELS,
         data=json.dumps(payload).encode(),
         headers={
-            "Authorization": "Bearer " + TOKEN,
+            "Authorization": "Bearer " + AI_KEY,
             "Content-Type": "application/json",
             "Accept": "application/json",
         },
@@ -154,6 +166,18 @@ def build_prompt(diff, files):
 
 
 def main():
+    if not AI_KEY:
+        upsert(
+            MARK
+            + "\n\n**AI 审查还没启用**：仓库里没有配 `AI_KEY`，所以这次 PR 没人替你审。\n\n"
+            "队长做一次就好：拿一个免费 key（见 `docs/SETUP.md` 第 4 步），"
+            "存到仓库 **Settings → Secrets and variables → Actions → New repository secret**，"
+            "名字必须叫 `AI_KEY`。配好后下个 PR 就会自动审。\n\n"
+            "在这之前：编译/静态检查照常把关，合并前互相看一眼就行。"
+        )
+        print("未配置 AI_KEY，跳过 AI 审查")
+        return
+
     diff = pr_diff()
     if not diff.strip():
         upsert(MARK + "\n\n本次 PR 没有代码改动（可能只改了文件名或为空）。")
