@@ -1,0 +1,45 @@
+name: 固件构建
+
+on:
+  push:
+    branches: [main]
+    paths: ['firmware/**', '.github/workflows/firmware.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firmware-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 arm-none-eabi 工具链
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-arm-none-eabi
+          arm-none-eabi-gcc --version | head -n1
+
+      - name: 编译
+        working-directory: firmware
+        run: make -j2
+
+      - name: 显示占用
+        working-directory: firmware
+        run: arm-none-eabi-size build/MasterCar.elf
+
+      - name: 上传固件（Actions 页面下载）
+        uses: actions/upload-artifact@v4
+        with:
+          name: MasterCar-firmware
+          path: |
+            firmware/build/MasterCar.hex
+            firmware/build/MasterCar.bin
+            firmware/build/MasterCar.elf
+          retention-days: 30
