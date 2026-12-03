@@ -17,8 +17,9 @@ if [ -f platformio.ini ]; then
   echo "检测到 platformio.ini → pio run"
   python -m pip install --quiet --upgrade platformio
   pio run
-elif [ -f Makefile ]; then
+elif [ -f Makefile ] || [ -f firmware/Makefile ]; then
   echo "检测到 Makefile → make"
+  [ -f firmware/Makefile ] && cd firmware
   make -j2
 elif [ -f CMakeLists.txt ]; then
   echo "检测到 CMakeLists.txt → cmake"
