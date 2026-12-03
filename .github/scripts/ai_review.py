@@ -97,7 +97,16 @@ def ask(prompt):
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=90) as r:
-        out = json.loads(r.read().decode("utf-8", "replace"))
+        status = r.status
+        raw = r.read().decode("utf-8", "replace")
+    if not raw.strip():
+        raise RuntimeError("模型端点返回空响应（HTTP %s）" % status)
+    try:
+        out = json.loads(raw)
+    except ValueError:
+        raise RuntimeError(
+            "模型端点返回的不是 JSON（HTTP %s）：%s" % (status, raw[:300])
+        )
     return out["choices"][0]["message"]["content"].strip()
 
 
@@ -182,4 +191,14 @@ if __name__ == "__main__":
         sys.exit(0)  # 工具坏了不该挡住 PR
     except Exception as e:  # noqa: BLE001
         print("AI 审查异常：%r" % (e,), file=sys.stderr)
+        # 工具坏了也要在 PR 上留一句，别让人误以为"已经审过了"
+        try:
+            upsert(
+                MARK
+                + "\n\nAI 审查没有跑起来：`%s`\n\n"
+                "这是工具故障，不影响合并，但这一轮 PR **没有** AI 评审。\n"
+                "多半是模型 id 写错或当天额度用完，见 `docs/SETUP.md` 的排错表。" % str(e)[:300]
+            )
+        except Exception:
+            pass
         sys.exit(0)
