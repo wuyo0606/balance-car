@@ -28,6 +28,8 @@ uint8_t g_mpu_ok = 0;
 static uint32_t s_beat        = 0;
 static uint32_t s_mpu_tick    = 0;
 static uint32_t s_color_tick  = 0;
+static uint8_t  s_bt_link     = 0;   /* 1 = 蓝牙已连接（车端遥测 10Hz 喂数据中） */
+static uint32_t s_bt_tick     = 0;   /* 蓝牙连接状态检测节拍 */
 
 /* ---- 灯带：颜色 → RGB（映射见 ws2812 接入说明） ---- */
 static void ws_show(ColorID c)
@@ -51,6 +53,7 @@ static void show_task(TaskID t)
   const char *n = (t <= TASK_NONE) ? names[t] : "?";
   OLED_Clear();
   OLED_DrawString(0, 0, "EDC-CAN");
+  OLED_DrawString(0, 1, s_bt_link ? "LINK OK" : "LINK --");   /* 蓝牙连接状态 */
   OLED_DrawString(0, 2, n);
   OLED_Flush();
 }
@@ -344,7 +347,21 @@ void App_Loop(void)
   /* 4. 任务调度 */
   Tasks_Loop();
 
-  /* 5. 心跳 1s */
+  /* 5. 蓝牙连接状态（500ms 检测；变化才重刷 OLED，避免和激光争 I2C2）。
+   *    判据：车端遥测 10Hz，3 秒没收到一行就算断开（与 BT_RxRecover 同阈值）。 */
+  if (now - s_bt_tick >= 500)
+  {
+    uint8_t link;
+    s_bt_tick = now;
+    link = ((BT_LastRxTick != 0) && (now - BT_LastRxTick < 3000U)) ? 1u : 0u;
+    if (link != s_bt_link)
+    {
+      s_bt_link = link;
+      show_task(Tasks_GetMode());
+    }
+  }
+
+  /* 6. 心跳 1s */
   if (now - s_beat >= 1000)
   {
     s_beat = now;
