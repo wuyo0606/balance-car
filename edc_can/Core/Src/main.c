@@ -11,7 +11,7 @@
  *      激光 VL53L1X     I2C2 (PB10/PB11)，0x29，XSHUT=PB12，GPIO1=PB13
  *      陀螺仪 MPU6050  I2C2 (PB10/PB11)，0x68
  *      灯带 WS2812     PB9（单总线）
- *      蜂鸣器           PA8（有源，低电平触发）
+ *      蜂鸣器           PA8（有源，低电平响；见 buzzer.c 的 BUZ_ACTIVE_HIGH）
  * ==========================================================================*/
 
 #include "main.h"
@@ -35,6 +35,13 @@ int main(void)
   SystemClock_Config();
 
   MX_GPIO_Init();
+
+  /* 蜂鸣器最先初始化：PA8 在复位后是浮空输入，廉价蜂鸣器模块的输入悬空
+   * 就会响，所以尽早把它定到"灭"电平，别等 App_Init 跑到一半。
+   * 上电自检（Buzzer_SelfTest）用于排查接线/极性，2026-12-05 已确认
+   * 本车是低电平触发，自检用完即撤，正式固件不响。 */
+  Buzzer_Init();
+
   MX_USART2_UART_Init();
   MX_I2C1_Init();
   MX_I2C2_Init();

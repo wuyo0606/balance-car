@@ -260,3 +260,20 @@ void BT_SendLine(const char *s)
     }
   }
 }
+
+/* 发单个裸字节，不补 \r\n。给车端主控命令用：
+ *   0x15 = 急停（断动力+锁存），0x16 = 启动/恢复动力。
+ * 车端 handle_byte 里这两个字节是立即执行的单字节命令，不参与文本凑行；
+ * 若用 BT_SendLine 发 "0x15" 那串 ASCII，车端只会当文本行，不触发急停。 */
+void BT_SendByte(uint8_t c)
+{
+  bt_putc(c);
+
+  /* 与 BT_SendLine 一致：等字节真正移出再返回。 */
+  {
+    uint32_t guard = 0;
+    while (!(USART2->SR & USART_SR_TC)) {
+      if (++guard > 200000U) break;
+    }
+  }
+}

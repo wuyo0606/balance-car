@@ -16,6 +16,7 @@
 void    BT_Init(void);
 void    BT_Task(void);
 void    BT_SendLine(const char *s);          /* 自动补 \r\n */
+void    BT_SendByte(uint8_t c);              /* 发单个裸字节，不补 \r\n。车端主控命令：0x15=急停 / 0x16=启动 */
 void    BT_RxRecover(void);                  /* 接收自愈：内部判断超时，安全可反复调用 */
 
 extern volatile uint32_t BT_RxLines;         /* 收到多少行 */

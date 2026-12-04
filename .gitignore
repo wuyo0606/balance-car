@@ -43,3 +43,6 @@ secrets.h
 .idea/
 .DS_Store
 Thumbs.db
+
+# 编译 / 烧录日志
+*.log
