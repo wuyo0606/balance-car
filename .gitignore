@@ -11,6 +11,20 @@ Release/
 *.hex
 *.map
 
+# Keil MDK 产物
+*.axf
+*.crf
+*.dep
+*.lst
+*.lnp
+*.uvguix.*
+*.scvd
+Objects/
+Listings/
+DebugConfig/
+RTE/
+*.build_log.htm
+
 # Python
 __pycache__/
 *.py[cod]
