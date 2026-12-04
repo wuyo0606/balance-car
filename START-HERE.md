@@ -309,6 +309,7 @@ bash ai-onboard/selfcheck.sh        # PowerShell: powershell -File ai-onboard\se
 ```
 AGENTS.md                       ← 唯一规则源，改规则只改这里
 START-HERE.md                   ← 本文件
+edc_can/README.md               ← 电赛罐端统一框架说明（写题目先读它，另有 PROMPT-AI.md 给队友 AI）
 README.md                       ← 技术版快速开始
 CLAUDE.md  .cursor/rules/       ← 各工具的自动入口（薄壳，指向 AGENTS.md）
 .codebuddy/rules/team.md        ← WorkBuddy 的自动入口（薄壳）
