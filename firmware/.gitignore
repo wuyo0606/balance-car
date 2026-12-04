@@ -1,0 +1,16 @@
+# 构建产物（CI 的 guard.sh 也会拦这些）
+build/
+MDK-ARM/Objects/
+MDK-ARM/Listings/
+*.o
+*.elf
+*.bin
+*.hex
+*.map
+*.axf
+*.lst
+
+# 编辑器/系统
+.vscode/
+.DS_Store
+Thumbs.db
