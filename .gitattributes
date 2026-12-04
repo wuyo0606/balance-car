@@ -1,10 +1,8 @@
-# 统一换行，避免 Windows / Mac 之间整个文件都被标记为修改
+# 统一换行，避免整文件 diff
 * text=auto eol=lf
-
-# 二进制，别做文本 diff
-*.png  binary
-*.jpg  binary
-*.pdf  binary
-*.bin  binary
-*.hex  binary
-*.elf  binary
+*.s text eol=crlf
+*.uvprojx text eol=crlf
+*.uvoptx text eol=crlf
+*.hex binary
+*.bin binary
+*.a binary

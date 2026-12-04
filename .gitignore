@@ -43,3 +43,20 @@ secrets.h
 .idea/
 .DS_Store
 Thumbs.db
+
+# 固件构建产物
+firmware/build/
+firmware/MDK-ARM/Objects/
+firmware/MDK-ARM/Listings/
+car/OBJ/
+*.hex
+*.bin
+*.elf
+*.axf
+*.o
+*.map
+*.lst
+
+# 构建日志
+build*.log
+flash*.log
