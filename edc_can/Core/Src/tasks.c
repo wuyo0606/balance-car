@@ -34,16 +34,38 @@ void Tasks_Init(void)
  * 避免一次切模式给车发两遍停止。 */
 void Tasks_SetMode(TaskID id)
 {
-  uint8_t stop_car = 0;
+  uint8_t stop_car  = 0;
+  uint8_t start_car = 0;
 
   if (id == TASK_STOP)          /* 终止卡：发完 S0 立刻回落无任务 */
   {
     stop_car = 1;
     id = TASK_NONE;
   }
-  if (s_mode == TASK_1 && Task1_Leave()) stop_car = 1;
 
-  if (stop_car) BT_SendLine("S0");
+  /* 离开第 1 项：清第 1 项内部状态。若车还在跑，且新目标不是"选中即启控"
+   * 的第 2~5 项，补一条 S0；是第 2~5 项就不用补——下面会直接发 S1。 */
+  if (s_mode == TASK_1)
+  {
+    if (Task1_Leave() && !(id >= TASK_2 && id <= TASK_5))
+      stop_car = 1;
+  }
+
+  /* 选题即设定车端初始状态（2026-12-05 确定）：
+   *   第 1 项  → 急停 S0：车静止待命，之后靠"倒置"再发 S1 启动；
+   *   第 2~5 项 → 启控 S1：这些题都要车先跑起来，选中即起控；
+   *   标定     → 不涉及车，不发命令。 */
+  if (id == TASK_1)
+  {
+    stop_car = 1;
+  }
+  else if (id >= TASK_2 && id <= TASK_5)
+  {
+    start_car = 1;
+  }
+
+  if (start_car)     BT_SendLine("S1");
+  else if (stop_car) BT_SendLine("S0");
 
   s_mode = id;
 
@@ -233,7 +255,7 @@ void TaskCal_Loop(void)
 /* ============================================================
  * 第 1 项 · 倒置启动与急停（15 分）
  * 现场口径（2026-12-05 确定，以此为准）：
- *   1) 插卡选中本项：罐**竖直**拿着，此时**车不受控**——本模式不主动发命令；
+ *   1) 插卡选中本项：先发 S0 **急停**（车静止待命）；罐**竖直**拿着；
  *   2) 把罐**倒过来** → 发「启动」S1，车起控；只要保持倒置就**一直保持启控**，
  *      不要求"先保持满 1 s"，也不会因为倒得久就自动停；
  *   3) 把罐回正（过渡），**再倒一次** → 发「停止」S0，车失去动力、倒地 = 急停。
