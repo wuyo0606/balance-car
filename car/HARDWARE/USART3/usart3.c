@@ -775,6 +775,6 @@ void Bluetooth_Task(void)
     if (++div >= 10)
     {
         div = 0;
-        if (bt_tele && bt_link_ticks) send_telemetry();
+        if (bt_tele) send_telemetry();   /* E 命令已移除，不再依赖心跳窗口 */
     }
 }
