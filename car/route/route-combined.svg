@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="760" viewBox="0 0 980 760">
+<defs>
+  <marker id="a1" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#4de2c0"/></marker>
+  <marker id="a2" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#ff5c5c"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#0f141a"/>
+<text x="28" y="34" class="title">连贯1 + 连贯2 叠加路线（红线从连贯1终点开始）</text>
+<text x="28" y="54" class="sub">青线：连贯1　红线：连贯2　单位 cm　航向以上为 90°</text>
+<line x1="121.90185467572266" y1="70" x2="121.90185467572266" y2="635" class="g"/>
+<text x="121.90185467572266" y="650" class="ax">-60</text>
+<line x1="174.23211201100548" y1="70" x2="174.23211201100548" y2="635" class="g"/>
+<text x="174.23211201100548" y="650" class="ax">-40</text>
+<line x1="226.56236934628834" y1="70" x2="226.56236934628834" y2="635" class="g"/>
+<text x="226.56236934628834" y="650" class="ax">-20</text>
+<line x1="278.8926266815712" y1="70" x2="278.8926266815712" y2="635" class="g"/>
+<text x="278.8926266815712" y="650" class="ax">0</text>
+<line x1="331.222884016854" y1="70" x2="331.222884016854" y2="635" class="g"/>
+<text x="331.222884016854" y="650" class="ax">20</text>
+<line x1="383.55314135213683" y1="70" x2="383.55314135213683" y2="635" class="g"/>
+<text x="383.55314135213683" y="650" class="ax">40</text>
+<line x1="70" y1="595.7523069985378" x2="910" y2="595.7523069985378" class="g"/>
+<text x="58" y="598.7523069985378" class="ax" text-anchor="end">0</text>
+<line x1="70" y1="543.422049663255" x2="910" y2="543.422049663255" class="g"/>
+<text x="58" y="546.422049663255" class="ax" text-anchor="end">20</text>
+<line x1="70" y1="491.09179232797226" x2="910" y2="491.09179232797226" class="g"/>
+<text x="58" y="494.09179232797226" class="ax" text-anchor="end">40</text>
+<line x1="70" y1="438.76153499268935" x2="910" y2="438.76153499268935" class="g"/>
+<text x="58" y="441.76153499268935" class="ax" text-anchor="end">60</text>
+<line x1="70" y1="386.43127765740655" x2="910" y2="386.43127765740655" class="g"/>
+<text x="58" y="389.43127765740655" class="ax" text-anchor="end">80</text>
+<line x1="70" y1="334.1010203221237" x2="910" y2="334.1010203221237" class="g"/>
+<text x="58" y="337.1010203221237" class="ax" text-anchor="end">100</text>
+<line x1="70" y1="281.7707629868409" x2="910" y2="281.7707629868409" class="g"/>
+<text x="58" y="284.7707629868409" class="ax" text-anchor="end">120</text>
+<line x1="70" y1="229.44050565155806" x2="910" y2="229.44050565155806" class="g"/>
+<text x="58" y="232.44050565155806" class="ax" text-anchor="end">140</text>
+<line x1="70" y1="177.11024831627526" x2="910" y2="177.11024831627526" class="g"/>
+<text x="58" y="180.11024831627526" class="ax" text-anchor="end">160</text>
+<line x1="70" y1="124.77999098099241" x2="910" y2="124.77999098099241" class="g"/>
+<text x="58" y="127.77999098099241" class="ax" text-anchor="end">180</text>
+<line x1="278.8926266815712" y1="595.7523069985378" x2="278.8926266815712" y2="438.76153499268935" class="s1" marker-end="url(#a1)"/><text x="278.8926266815712" y="508.25692099561365" class="lbl s1l">前进60</text><line x1="278.8926266815712" y1="438.76153499268935" x2="357.3880126844954" y2="438.76153499268935" class="s1" marker-end="url(#a1)"/><text x="318.1403196830333" y="429.76153499268935" class="lbl s1l">前进30</text><line x1="357.3880126844954" y1="438.76153499268935" x2="357.3880126844954" y2="281.7707629868409" class="s1" marker-end="url(#a1)"/><text x="357.3880126844954" y="351.26614898976516" class="lbl s1l">前进60</text><line x1="357.3880126844954" y1="281.7707629868409" x2="265.81006234775043" y2="281.7707629868409" class="s1" marker-end="url(#a1)"/><text x="311.59903751612296" y="272.7707629868409" class="lbl s1l">前进35</text><line x1="265.81006234775043" y1="281.7707629868409" x2="319.5040686899981" y2="134.24769300146215" class="s1" marker-end="url(#a1)"/><text x="292.65706551887433" y="199.0092279941515" class="lbl s1l">前进60</text><text x="286.8926266815712" y="430.76153499268935" class="turn s1t">右转90</text><text x="365.3880126844954" y="430.76153499268935" class="turn s1t">左转90</text><text x="365.3880126844954" y="273.7707629868409" class="turn s1t">左转90</text><text x="273.81006234775043" y="273.7707629868409" class="turn s1t">右转110</text>
+<line x1="319.5040686899981" y1="134.24769300146215" x2="265.81006234775043" y2="281.7707629868409" class="s2" marker-end="url(#a2)"/><text x="292.65706551887433" y="223.0092279941515" class="lbl s2l">后退60</text><line x1="265.81006234775043" y1="281.7707629868409" x2="339.57159734043984" y2="308.61776615796475" class="s2" marker-end="url(#a2)"/><text x="302.69082984409516" y="310.19426457240286" class="lbl s2l">后退30</text><line x1="339.57159734043984" y1="308.61776615796475" x2="285.87759099819215" y2="456.14083614334356" class="s2" marker-end="url(#a2)"/><text x="312.724594169316" y="397.3793011506541" class="lbl s2l">后退60</text><line x1="285.87759099819215" y1="456.14083614334356" x2="162.94169934370984" y2="411.3958308581371" class="s2" marker-end="url(#a2)"/><text x="224.409645170951" y="448.76833350074037" class="lbl s2l">后退50</text><line x1="162.94169934370984" y1="411.3958308581371" x2="109.24769300146212" y2="558.9189008435159" class="s2" marker-end="url(#a2)"/><text x="136.09469617258597" y="500.1573658508265" class="lbl s2l">后退60</text><text x="273.81006234775043" y="273.7707629868409" class="turn s2t">左转90</text><text x="347.57159734043984" y="300.61776615796475" class="turn s2t">右转90</text><text x="293.87759099819215" y="448.14083614334356" class="turn s2t">右转90</text><text x="170.94169934370984" y="403.3958308581371" class="turn s2t">左转90</text>
+<circle cx="278.8926266815712" cy="595.7523069985378" r="7" fill="#58e08a"/>
+<text x="288.8926266815712" y="599.7523069985378" class="mark" fill="#8af0b0">起点</text>
+<circle cx="319.5040686899981" cy="134.24769300146215" r="7" fill="#ffcf5a"/>
+<text x="329.5040686899981" y="138.24769300146215" class="mark" fill="#ffe29a">连贯1终点 / 连贯2起点</text>
+<circle cx="109.24769300146212" cy="558.9189008435159" r="7" fill="#ff5c5c"/>
+<text x="119.24769300146212" y="562.9189008435159" class="mark" fill="#ff9a9a">连贯2终点</text>
+<style>
+  .g{stroke:#26333d;stroke-width:1}
+  .ax{fill:#5e7481;font:9px Consolas,monospace;text-anchor:middle}
+  .s1{stroke:#4de2c0;stroke-width:2.2;fill:none}
+  .s2{stroke:#ff5c5c;stroke-width:2.8;fill:none}
+  .lbl{font:10px "Microsoft YaHei",sans-serif;text-anchor:middle}
+  .s1l{fill:#8ff5da}
+  .s2l{fill:#ff8d8d}
+  .turn{font:10px "Microsoft YaHei",sans-serif}
+  .s1t{fill:#ffdf8d}
+  .s2t{fill:#ffb0b0}
+  .title{fill:#eaf7f4;font:bold 17px "Microsoft YaHei",sans-serif}
+  .sub{fill:#8fa4b2;font:11px "Microsoft YaHei",sans-serif}
+  .mark{font:11px "Microsoft YaHei",sans-serif}
+</style>
+</svg>

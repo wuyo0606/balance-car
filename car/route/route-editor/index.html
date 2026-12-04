@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>路线编辑器 · 平衡车</title>
+<style>
+  :root{
+    --bg:#0b1015; --panel:#121a21; --panel2:#0f161c; --line:#27333d;
+    --text:#e9f2ef; --dim:#8fa4b2; --teal:#4de2c0; --amber:#ffcf5a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:radial-gradient(900px 500px at 20% -10%,#173331 0%,transparent 60%),var(--bg);color:var(--text);font-family:"Microsoft YaHei",system-ui,sans-serif}
+  header{padding:18px 22px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  h1{font-size:18px;margin:0;letter-spacing:.5px}
+  header p{margin:0;color:var(--dim);font-size:12px}
+  .wrap{display:grid;grid-template-columns:minmax(420px,1.25fr) minmax(340px,.75fr);gap:14px;padding:14px;max-width:1400px;margin:auto}
+  .card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .head h2{font-size:13px;margin:0}
+  .head span{font-size:11px;color:var(--dim)}
+  .canvas-box{padding:10px}
+  svg{width:100%;height:auto;display:block;touch-action:none;border-radius:10px;background:#0c1217}
+  .tools{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--line)}
+  button{border:1px solid #3a4a55;color:var(--text);background:#17222a;border-radius:8px;padding:7px 10px;font-size:12px;cursor:pointer}
+  button:hover{border-color:var(--teal);color:var(--teal)}
+  button.primary{background:linear-gradient(180deg,#48d7b5,#2eae90);color:#06231c;border:0;font-weight:700}
+  button.danger:hover{border-color:#ff7676;color:#ff9a9a}
+  .table-wrap{max-height:520px;overflow:auto}
+  table{width:100%;border-collapse:collapse;font-size:11px}
+  th,td{padding:7px 9px;border-bottom:1px solid #1e2a33;text-align:left;white-space:nowrap}
+  th{position:sticky;top:0;background:#131d25;color:var(--dim);font-weight:500;z-index:1}
+  tr.sel td{background:#17332d}
+  td input{width:62px;background:#0d151b;border:1px solid #33434e;color:var(--text);border-radius:5px;padding:3px 5px;font-size:11px}
+  .legend{padding:10px 14px;color:var(--dim);font-size:11px;line-height:1.7;border-top:1px solid var(--line)}
+  .legend b{color:var(--teal)}
+  .hint{font-size:11px;color:var(--amber);padding:0 14px 10px}
+  .out{font-family:Consolas,monospace;font-size:10px;color:#a7c0cd;background:#0b1217;border-top:1px solid var(--line);padding:10px 14px;max-height:150px;overflow:auto;white-space:pre-wrap}
+  @media(max-width:900px){.wrap{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>路线编辑器</h1>
+  <p>拖动航点改形状 · 自动算距离/转角/编码器计数 · 导出 SVG / JSON / 固件步骤</p>
+</header>
+<div class="wrap">
+  <section class="card">
+    <div class="head"><h2>路线图</h2><span id="status">拖动圆点编辑，起点固定</span></div>
+    <div class="canvas-box"><svg id="map" viewBox="0 0 900 700" aria-label="路线图"></svg></div>
+    <div class="tools">
+      <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:#ffcf5a;margin-right:4px">
+        <input id="lockValues" type="checkbox" checked> 固定数值（拖图不改数）
+      </label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:#ff8d8d;margin-right:4px">
+        <input id="overlay2" type="checkbox" checked> 叠加连贯2红线
+      </label>
+      <button id="load1">载入连贯1</button>
+      <button id="load2">载入连贯2</button>
+      <button id="add">添加航点</button>
+      <button id="del" class="danger">删除选中</button>
+      <button id="reset">恢复默认</button>
+      <button id="exportSvg">导出 SVG</button>
+      <button id="exportJson" class="primary">导出 JSON</button>
+      <button id="exportPlan">导出步骤计划</button>
+    </div>
+    <div class="hint">航向以上为 90°；右转 = 航向减小。拖点会改变相邻两段距离和转角。</div>
+  </section>
+
+  <section class="card">
+    <div class="head"><h2>步骤</h2><span id="summary"></span></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>#</th><th>动作</th><th>值</th><th>计数</th><th>延时 ms</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <div class="legend">
+      距离：<b>cm / 100 × 11666.7</b><br>
+      转向：<b>deg / 90 × 1830</b><br>
+      动作顺序：移动 → 转向 → 移动 … 最后一段后不转向。
+    </div>
+    <div class="out" id="out">点击“导出步骤计划”生成固件映射。</div>
+  </section>
+</div>
+<script src="editor.js?v=5"></script>
+</body>
+</html>

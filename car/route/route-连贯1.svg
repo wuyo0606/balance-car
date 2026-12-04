@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="700" viewBox="0 0 760 700">
+<defs>
+  <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+    <path d="M0,0 L0,6 L9,3 z" fill="#4de2c0"/>
+  </marker>
+</defs>
+<rect width="100%" height="100%" fill="#0f141a"/>
+<text x="28" y="34" class="title">连贯1 路线图（单位 cm，航向以向上为 0°）</text>
+<line x1="70.37494453373543" y1="52" x2="70.37494453373543" y2="606" class="grid"/>
+<text x="70.37494453373543" y="622" class="axis">-10</text>
+<line x1="96.62486529621467" y1="52" x2="96.62486529621467" y2="606" class="grid"/>
+<text x="96.62486529621467" y="622" class="axis">0</text>
+<line x1="122.87478605869389" y1="52" x2="122.87478605869389" y2="606" class="grid"/>
+<text x="122.87478605869389" y="622" class="axis">10</text>
+<line x1="149.1247068211731" y1="52" x2="149.1247068211731" y2="606" class="grid"/>
+<text x="149.1247068211731" y="622" class="axis">20</text>
+<line x1="175.37462758365234" y1="52" x2="175.37462758365234" y2="606" class="grid"/>
+<text x="175.37462758365234" y="622" class="axis">30</text>
+<line x1="201.62454834613155" y1="52" x2="201.62454834613155" y2="606" class="grid"/>
+<text x="201.62454834613155" y="622" class="axis">40</text>
+<line x1="52" y1="600.7500158475042" x2="708" y2="600.7500158475042" class="grid"/>
+<text x="40" y="604.7500158475042" class="axis" text-anchor="end">-10</text>
+<line x1="52" y1="574.5000950850249" x2="708" y2="574.5000950850249" class="grid"/>
+<text x="40" y="578.5000950850249" class="axis" text-anchor="end">0</text>
+<line x1="52" y1="548.2501743225457" x2="708" y2="548.2501743225457" class="grid"/>
+<text x="40" y="552.2501743225457" class="axis" text-anchor="end">10</text>
+<line x1="52" y1="522.0002535600665" x2="708" y2="522.0002535600665" class="grid"/>
+<text x="40" y="526.0002535600665" class="axis" text-anchor="end">20</text>
+<line x1="52" y1="495.75033279758725" x2="708" y2="495.75033279758725" class="grid"/>
+<text x="40" y="499.75033279758725" class="axis" text-anchor="end">30</text>
+<line x1="52" y1="469.50041203510807" x2="708" y2="469.50041203510807" class="grid"/>
+<text x="40" y="473.50041203510807" class="axis" text-anchor="end">40</text>
+<line x1="52" y1="443.2504912726288" x2="708" y2="443.2504912726288" class="grid"/>
+<text x="40" y="447.2504912726288" class="axis" text-anchor="end">50</text>
+<line x1="52" y1="417.0005705101496" x2="708" y2="417.0005705101496" class="grid"/>
+<text x="40" y="421.0005705101496" class="axis" text-anchor="end">60</text>
+<line x1="52" y1="390.75064974767037" x2="708" y2="390.75064974767037" class="grid"/>
+<text x="40" y="394.75064974767037" class="axis" text-anchor="end">70</text>
+<line x1="52" y1="364.50072898519113" x2="708" y2="364.50072898519113" class="grid"/>
+<text x="40" y="368.50072898519113" class="axis" text-anchor="end">80</text>
+<line x1="52" y1="338.2508082227119" x2="708" y2="338.2508082227119" class="grid"/>
+<text x="40" y="342.2508082227119" class="axis" text-anchor="end">90</text>
+<line x1="52" y1="312.00088746023266" x2="708" y2="312.00088746023266" class="grid"/>
+<text x="40" y="316.00088746023266" class="axis" text-anchor="end">100</text>
+<line x1="52" y1="285.7509666977535" x2="708" y2="285.7509666977535" class="grid"/>
+<text x="40" y="289.7509666977535" class="axis" text-anchor="end">110</text>
+<line x1="52" y1="259.50104593527425" x2="708" y2="259.50104593527425" class="grid"/>
+<text x="40" y="263.50104593527425" class="axis" text-anchor="end">120</text>
+<line x1="52" y1="233.251125172795" x2="708" y2="233.251125172795" class="grid"/>
+<text x="40" y="237.251125172795" class="axis" text-anchor="end">130</text>
+<line x1="52" y1="207.00120441031578" x2="708" y2="207.00120441031578" class="grid"/>
+<text x="40" y="211.00120441031578" class="axis" text-anchor="end">140</text>
+<line x1="52" y1="180.75128364783654" x2="708" y2="180.75128364783654" class="grid"/>
+<text x="40" y="184.75128364783654" class="axis" text-anchor="end">150</text>
+<line x1="52" y1="154.50136288535737" x2="708" y2="154.50136288535737" class="grid"/>
+<text x="40" y="158.50136288535737" class="axis" text-anchor="end">160</text>
+<line x1="52" y1="128.25144212287813" x2="708" y2="128.25144212287813" class="grid"/>
+<text x="40" y="132.25144212287813" class="axis" text-anchor="end">170</text>
+<line x1="52" y1="102.0015213603989" x2="708" y2="102.0015213603989" class="grid"/>
+<text x="40" y="106.0015213603989" class="axis" text-anchor="end">180</text>
+<line x1="96.62486529621467" y1="574.5000950850249" x2="96.62486529621467" y2="417.0005705101496" class="seg" marker-end="url(#arrow)"/>
+<line x1="96.62486529621467" y1="417.0005705101496" x2="175.37462758365234" y2="417.0005705101496" class="seg" marker-end="url(#arrow)"/>
+<line x1="175.37462758365234" y1="417.0005705101496" x2="175.37462758365234" y2="259.50104593527425" class="seg" marker-end="url(#arrow)"/>
+<line x1="175.37462758365234" y1="259.50104593527425" x2="83.49990491497508" y2="259.50104593527425" class="seg" marker-end="url(#arrow)"/>
+<line x1="83.49990491497508" y1="259.50104593527425" x2="137.36791488379862" y2="111.4999049149751" class="seg" marker-end="url(#arrow)"/>
+<path d="M 79.62486529621467 417.0005705101496 A 17 17 0 0 1 113.62486529621467 417.0005705101496" class="turnArc"/>
+<path d="M 158.37462758365234 417.0005705101496 A 17 17 0 0 0 192.37462758365234 417.0005705101496" class="turnArc"/>
+<path d="M 158.37462758365234 259.50104593527425 A 17 17 0 0 0 192.37462758365234 259.50104593527425" class="turnArc"/>
+<path d="M 66.49990491497508 259.50104593527425 A 17 17 0 0 1 100.49990491497508 259.50104593527425" class="turnArc"/>
+<circle cx="96.62486529621467" cy="574.5000950850249" r="7" class="start"/>
+<text x="106.62486529621467" y="578.5000950850249" class="startText">起点</text>
+<circle cx="137.36791488379862" cy="111.4999049149751" r="7" class="end"/>
+<text x="147.36791488379862" y="115.4999049149751" class="endText">终点</text>
+<text x="96.62486529621467" y="486.75033279758725" class="segLabel">前进60 · 7000</text>
+<text x="135.99974643993352" y="408.0005705101496" class="segLabel">前进30 · 3500</text>
+<text x="175.37462758365234" y="329.2508082227119" class="segLabel">前进60 · 7000</text>
+<text x="129.43726624931372" y="250.50104593527425" class="segLabel">前进35 · 4083</text>
+<text x="110.43390989938686" y="176.50047542512465" class="segLabel">前进60 · 7000</text>
+<text x="118.62486529621467" y="407.0005705101496" class="turnLabel">右转90 · 1830</text>
+<text x="197.37462758365234" y="407.0005705101496" class="turnLabel">左转90 · 1830</text>
+<text x="197.37462758365234" y="249.50104593527425" class="turnLabel">左转90 · 1830</text>
+<text x="105.49990491497508" y="249.50104593527425" class="turnLabel">右转110 · 2237</text>
+<rect x="24" y="668" width="712" height="20" rx="5" fill="#151b22"/>
+<text x="34" y="682" class="summary">前进60: 60cm = 7000 计数　右转90: 90° = 1830 计数　前进30: 30cm = 3500 计数　左转90: -90° = 1830 计数　前进60: 60cm = 7000 计数　左转90: -90° = 1830 计数　前进35: 35cm = 4083 计数　右转110: 110° = 2237 计数　前进60: 60cm = 7000 计数</text>
+<style>
+  .grid { stroke:#25303a; stroke-width:0.7; }
+  .axis { fill:#667783; font:9px Consolas,monospace; }
+  .seg { stroke:#4de2c0; stroke-width:2.2; fill:none; }
+  .turnArc { stroke:#ffcf5a; stroke-width:1.8; fill:none; }
+  .segLabel { fill:#b9ffec; font:11px "Microsoft YaHei",sans-serif; text-anchor:middle; }
+  .turnLabel { fill:#ffe29a; font:10px "Microsoft YaHei",sans-serif; }
+  .title { fill:#eaf7f4; font:bold 16px "Microsoft YaHei",sans-serif; }
+  .start { fill:#58e08a; } .end { fill:#ff6b6b; }
+  .startText { fill:#8af0b0; font:11px "Microsoft YaHei",sans-serif; }
+  .endText { fill:#ff9a9a; font:11px "Microsoft YaHei",sans-serif; }
+  .summary { fill:#8fa4b2; font:10px "Microsoft YaHei",sans-serif; }
+</style>
+</svg>

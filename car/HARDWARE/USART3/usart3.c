@@ -26,6 +26,7 @@ extern int MOTO1, MOTO2;
 extern int Encoder_Left, Encoder_Right;
 extern float Pitch;
 extern short gyroy;
+extern short gyroz;
 extern char stop;
 
 u8 Fore, Back, Left, Right;
@@ -39,6 +40,28 @@ static u8 bt_tele = 0;
 static u16 bt_link_ticks = 0;   /* 主机每 2 s 发 E1，5 s 没心跳就停遥测 */
 static volatile int32_t odom_left = 0;
 static volatile int32_t odom_right = 0;
+static volatile int32_t move_target = 0;  /* G<counts>: 0=不启用 */
+static volatile u8 move_active = 0;
+static volatile u16 move_ticks = 0;
+static volatile u8  turn_active = 0;
+static volatile u16 turn_ticks = 0;
+static int32_t turn_start_left = 0, turn_start_right = 0;
+static int32_t turn_target = 0;
+
+/* 60cm 停车后的位置保持：记录停点，用很小的 P 修正拉回。 */
+volatile u8 hold_active = 0;
+volatile float hold_speed = 0.0f;
+static int32_t hold_left = 0, hold_right = 0;
+
+/* 连贯 1 状态机：0x13 一次启动整段动作。 */
+static volatile u8  seq_active = 0;
+static volatile u8  seq_kind = 1;   /* 1=连贯1, 2=原路返回 */
+static volatile u8  seq_step = 0;
+static volatile u16 seq_wait = 0;
+
+/* 用户实测后指定转向停车计数：1850。 */
+#define TURN_TARGET_80DEG 1830
+#define TURN_TARGET_110DEG 2237   /* 1830 × 110/90 */
 
 /* ---------- stall protection ---------- */
 #define STALL_PWM     2500   /* PWM 超过约 35% 才认为在用力 */
@@ -234,13 +257,18 @@ static void handle_line(char *s)
         case 'D': saved_kd = parse_num(s + 1); if (bt_run) Vertical_Kd = saved_kd; send_report(); break;
         case 'I': saved_ki = parse_num(s + 1); if (bt_run) Velocity_Ki = saved_ki; send_report(); break;
         case 'T': saved_t = parse_num(s + 1);  if (bt_run) Med_Angle = saved_t;   send_report(); break;
-        case 'W': saved_speed = parse_num(s + 1); if (bt_run) Target_Speed = saved_speed; break;
-        case 'U': saved_turn = parse_num(s + 1);  if (bt_run) Turn_Speed = saved_turn; break;
         case 'S':
             if (s[1] == '0')
             {
                 if (bt_run) save_active();
+                saved_speed = 0.0f;   /* 停止时不能把旧速度留到下一次 S1 */
+                saved_turn = 0.0f;
                 bt_run = 0;
+                move_active = 0;
+                turn_active = 0;
+                hold_active = 0;
+                seq_active = 0;
+                stop = 1;
                 stallMs = 0;
                 stallCut = 0;
                 stallCnt = 0;
@@ -264,12 +292,6 @@ static void handle_line(char *s)
             saved_t = Pitch;
             if (bt_run) Med_Angle = Pitch;
             send_report();
-            break;
-        case 'X':
-            saved_speed = 0.0f;
-            saved_turn = 0.0f;
-            Target_Speed = 0.0f;
-            Turn_Speed = 0.0f;
             break;
         case 'R':
             stop = 0;
@@ -300,26 +322,220 @@ static void handle_line(char *s)
         case '?':
             send_report();
             break;
-        case 'M':
-            /* Original control has no raw-PWM override; report it as unsupported. */
-            tx_str("ERR M\r\n");
-            break;
-        case 'N':
-            /* No deadzone variable exists in the original control loop. */
-            tx_str("ERR N\r\n");
-            break;
         default:
             tx_str("ERR\r\n");
             break;
     }
 }
 
+static void start_turn(u8 left)
+{
+    Fore = Back = 0;
+    Left = left ? 1 : 0;
+    Right = left ? 0 : 1;
+    Target_Speed = 0.0f;
+    Turn_Speed = 0.0f;
+    saved_speed = 0.0f;
+    saved_turn = 0.0f;
+    move_active = 0;
+    stallMs = 0;
+    stallCut = 0;
+    stallCnt = 0;
+    stallLock = 0;
+    bt_run = 1;
+    hold_active = 0;
+    apply_saved();
+
+    turn_start_left = odom_left;
+    turn_start_right = odom_right;
+    turn_target = TURN_TARGET_80DEG;
+    turn_ticks = 0;
+    turn_active = 1;
+}
+
+static void start_distance_fore(int32_t counts)
+{
+    odom_left = 0;
+    odom_right = 0;
+    move_target = counts;
+    Fore = 1;
+    Back = 0;
+    Left = Right = 0;
+    move_active = 1;
+    move_ticks = 0;
+    turn_active = 0;
+    hold_active = 0;
+    stallMs = 0;
+    stallCut = 0;
+    stallCnt = 0;
+    stallLock = 0;
+    saved_speed = 0.0f;
+    saved_turn = 0.0f;
+    bt_run = 1;
+    apply_saved();
+    Target_Speed = 0.0f;
+    Turn_Speed = 0.0f;
+}
+
+static void start_distance_back(int32_t counts)
+{
+    odom_left = 0;
+    odom_right = 0;
+    move_target = counts;
+    Fore = 0;
+    Back = 1;
+    Left = Right = 0;
+    move_active = 1;
+    move_ticks = 0;
+    turn_active = 0;
+    hold_active = 0;
+    stallMs = 0;
+    stallCut = 0;
+    stallCnt = 0;
+    stallLock = 0;
+    saved_speed = 0.0f;
+    saved_turn = 0.0f;
+    bt_run = 1;
+    apply_saved();
+    Target_Speed = 0.0f;
+    Turn_Speed = 0.0f;
+}
+
+static void start_sequence(u8 kind)
+{
+    seq_active = 1;
+    seq_kind = kind;
+    seq_step = 0;
+    seq_wait = 0;
+    Fore = Back = Left = Right = 0;
+    move_active = 0;
+    turn_active = 0;
+    hold_active = 0;
+    bt_run = 1;
+    stallMs = 0;
+    stallCut = 0;
+    stallCnt = 0;
+    stallLock = 0;
+    saved_speed = 0.0f;
+    saved_turn = 0.0f;
+    apply_saved();
+    Target_Speed = 0.0f;
+    Turn_Speed = 0.0f;
+}
+
+static void seq_tick(void)
+{
+    if (!seq_active) return;
+
+    if (seq_kind == 2)
+    {
+        /* 连贯 2：原路返回。倒序、后退、转向取反，间隔 0.2s。 */
+        switch (seq_step)
+        {
+            case 0:  start_distance_fore(7000); seq_step = 1;  seq_wait = 0; break;
+            case 1:  if (!move_active) { if (++seq_wait >= 20) { seq_wait = 0; seq_step = 2;  } } break;
+            case 2:  start_turn(0);              seq_step = 3;  seq_wait = 0; break;
+            case 3:  if (!turn_active) { if (++seq_wait >= 20) { seq_wait = 0; seq_step = 4;  } } break;
+            case 4:  start_distance_fore(3500); seq_step = 5;  seq_wait = 0; break;
+            case 5:  if (!move_active) { if (++seq_wait >= 20) { seq_wait = 0; seq_step = 6;  } } break;
+            case 6:  start_turn(1);              seq_step = 7;  seq_wait = 0; break;
+            case 7:  if (!turn_active) { if (++seq_wait >= 20) { seq_wait = 0; seq_step = 8;  } } break;
+            case 8:  start_distance_fore(7000); seq_step = 9;  seq_wait = 0; break;
+            case 9:  if (!move_active) { if (++seq_wait >= 20) { seq_wait = 0; seq_step = 10; } } break;
+            case 10: start_turn(1);              seq_step = 11; seq_wait = 0; break;
+            case 11: if (!turn_active) { if (++seq_wait >= 20) { seq_wait = 0; seq_step = 12; } } break;
+            case 12: start_distance_fore(5833); seq_step = 13; seq_wait = 0; break;
+            case 13: if (!move_active) { if (++seq_wait >= 20) { seq_wait = 0; seq_step = 14; } } break;
+            case 14: start_turn(0);              seq_step = 15; seq_wait = 0; break;
+            case 15: if (!turn_active) { if (++seq_wait >= 20) { seq_wait = 0; seq_step = 16; } } break;
+            case 16: start_distance_fore(7000); seq_step = 17; seq_wait = 0; break;
+            case 17: if (!move_active) seq_active = 0; break;
+            default: seq_active = 0; break;
+        }
+        return;
+    }
+
+    /* 连贯 1：前进 60/30/60/30/60，间隔 0.2s。 */
+    switch (seq_step)
+    {
+        case 0:  start_distance_back(7000); seq_step = 1;  seq_wait = 0; break;
+        case 1:  if (!move_active) { if (++seq_wait >= 20) { seq_wait = 0; seq_step = 2;  } } break;
+        case 2:  start_turn(1);              seq_step = 3;  seq_wait = 0; break;
+        case 3:  if (!turn_active) { if (++seq_wait >= 20) { seq_wait = 0; seq_step = 4;  } } break;
+        case 4:  start_distance_back(3500); seq_step = 5;  seq_wait = 0; break;
+        case 5:  if (!move_active) { if (++seq_wait >= 20) { seq_wait = 0; seq_step = 6;  } } break;
+        case 6:  start_turn(0);              seq_step = 7;  seq_wait = 0; break;
+        case 7:  if (!turn_active) { if (++seq_wait >= 20) { seq_wait = 0; seq_step = 8;  } } break;
+        case 8:  start_distance_back(7000); seq_step = 9;  seq_wait = 0; break;
+        case 9:  if (!move_active) { if (++seq_wait >= 20) { seq_wait = 0; seq_step = 10; } } break;
+        case 10: start_turn(0);              seq_step = 11; seq_wait = 0; break;
+        case 11: if (!turn_active) { if (++seq_wait >= 20) { seq_wait = 0; seq_step = 12; } } break;
+        case 12: start_distance_back(4083); seq_step = 13; seq_wait = 0; break;
+        case 13: if (!move_active) { if (++seq_wait >= 20) { seq_wait = 0; seq_step = 14; } } break;
+        case 14: start_turn(1); turn_target = TURN_TARGET_110DEG; seq_step = 15; seq_wait = 0; break;   /* 连贯1最后一次转 110° */
+        case 15: if (!turn_active) { if (++seq_wait >= 20) { seq_wait = 0; seq_step = 16; } } break;
+        case 16: start_distance_back(7000); seq_step = 17; seq_wait = 0; break;
+        case 17: if (!move_active) seq_active = 0; break;
+        default: seq_active = 0; break;
+    }
+}
+
 static void handle_byte(u8 c)
 {
+    /* 0x13 = 连贯 1，0x14 = 连贯 2（原路返回）。 */
+    if (c == 0x13 || c == 0x14)
+    {
+        rx_len = 0;
+        start_sequence(c == 0x13 ? 1 : 2);
+        return;
+    }
+
+    /* 0x11 = 左转 90°，0x12 = 右转 90°。
+       绝对不能用 0x0A：它就是 '\n'，会让每条文本命令都触发转向。 */
+    if (c == 0x11 || c == 0x12)
+    {
+        rx_len = 0;
+        seq_active = 0;
+        start_turn(c == 0x11);
+        return;
+    }
+
+    /* 0x09 = 后退 60cm 距离模式，单字节，和方向键同一条快速路径。 */
+    if (c == 0x09)
+    {
+        rx_len = 0;
+        seq_active = 0;
+        turn_active = 0;
+        odom_left = 0;
+        odom_right = 0;
+        move_target = 7000;
+        Fore = 1;
+        Back = 0;
+        Left = Right = 0;
+        stallMs = 0;
+        stallCut = 0;
+        stallCnt = 0;
+        stallLock = 0;
+        saved_speed = 0.0f;
+        saved_turn = 0.0f;
+        bt_run = 1;
+        move_active = 1;
+        move_ticks = 0;
+        apply_saved();
+        Target_Speed = 0.0f;
+        Turn_Speed = 0.0f;
+        return;
+    }
+
     /* 单字节遥控永远优先：即使前面有半截文本，也不能吞掉方向/停止。 */
     if (c == 0x00 || c == 0x01 || c == 0x03 || c == 0x05 || c == 0x07)
     {
         rx_len = 0;                       /* 丢弃未完成的文本行 */
+        move_active = 0;
+        turn_active = 0;
+        hold_active = 0;
+        seq_active = 0;
+        if (c == 0x00) stop = 1;   /* 停车时清积分 */
         Fore = (c == 0x01);
         Back = (c == 0x05);
         Left = (c == 0x03);
@@ -413,6 +629,8 @@ void uart3_init(u32 bound)
     bt_link_ticks = 0;
     odom_left = 0;
     odom_right = 0;
+    move_active = 0;
+    move_target = 0;
     save_active();
 }
 
@@ -427,6 +645,14 @@ static void stall_task(void)
 
     if (stallLock) return;
 
+    /* 距离模式起步 1.5 s 内不判堵转：平衡车低速起步时编码器
+     * 瞬时值可能很小，不能因此断电。 */
+    if (move_active && move_ticks < 150)
+    {
+        stallMs = 0;
+        return;
+    }
+
     if (stallCut)
     {
         /* 冷却期间保持目标为 0，避免恢复瞬间速度目标已经爬满。 */
@@ -439,6 +665,7 @@ static void stall_task(void)
                 stallLock = 1;
                 bt_run = 0;
                 Fore = Back = Left = Right = 0;
+                stop = 1;
                 apply_saved();
             }
             else
@@ -485,6 +712,71 @@ void Bluetooth_Task(void)
 
     odom_left += Encoder_Left;
     odom_right += Encoder_Right;
+
+    if (move_active)
+    {
+        int32_t d = odom_left + odom_right;
+        int32_t stop_at;
+        if (d < 0) d = -d;
+
+        /* 提前约 550 计数松油门，保留平衡环，让 Target_Speed 自己减速。
+         * 不能 bt_run=0 / 增益清零，否则车会失去直立。 */
+        stop_at = (move_target > 550) ? (move_target - 550) : move_target;
+        move_ticks++;
+        if (d >= stop_at || move_ticks > 1500)
+        {
+            move_active = 0;
+            Fore = Back = Left = Right = 0;
+            if (!seq_active)
+            {
+                hold_left = odom_left;
+                hold_right = odom_right;
+                hold_speed = 0.0f;
+                hold_active = 1;
+            }
+            else
+            {
+                hold_active = 0;
+            }
+            stop = 1;   /* 下一周期清速度环积分，避免停车后被积分拖着走 */
+            /* bt_run 保持 1，PID/平衡参数保持，Target_Speed 由控制环减速到 0。 */
+        }
+    }
+
+    if (hold_active)
+    {
+        int32_t e = ((odom_left - hold_left) + (odom_right - hold_right)) / 2;
+        if (e > -20 && e < 20)
+        {
+            hold_speed = 0.0f;      /* 20 计数死区，约 1.7 mm */
+        }
+        else
+        {
+            float s = 0.05f * (float)e;
+            if (s > 3.0f) s = 3.0f;
+            else if (s < -3.0f) s = -3.0f;
+            hold_speed = s;
+        }
+    }
+
+    if (turn_active)
+    {
+        int32_t dl = odom_left - turn_start_left;
+        int32_t dr = odom_right - turn_start_right;
+        if (dl < 0) dl = -dl;
+        if (dr < 0) dr = -dr;
+        turn_ticks++;
+        if (dl + dr >= turn_target || turn_ticks > 500)
+        {
+            turn_active = 0;
+            Left = Right = 0;
+            stop = 1;   /* 清速度环积分，避免转完后继续滑 */
+            /* 保留平衡环，Turn_Speed 由控制环回 0。 */
+        }
+    }
+
+    seq_tick();
+
     stall_task();
 
     if (bt_link_ticks)

@@ -18,7 +18,14 @@ float
 	Turn_Kd=0.6,//转向环KP、KD
 	Turn_Kp=20;
 extern int length;
-#define SPEED_Y 40   //俯仰(前后)最大设定速度
+extern volatile u8 hold_active;
+extern volatile float hold_speed;
+/* 实测：前进 0.60 m，累计编码器 7000 计数。
+ * counts/m = 7000 / 0.6 = 11666.7
+ * 20 cm/s = 0.20 m/s，控制周期 10 ms：
+ * 目标计数/周期 = 0.20 * 11666.7 * 0.01 = 23.33
+ */
+#define SPEED_Y 23.3f   //俯仰(前后)最大设定速度，约 20 cm/s
 #define SPEED_Z 100//偏航(左右)最大设定速度 
 #define SPEED_ACCEL 1.0f   // 加速步长
 #define SPEED_DECEL 0.5f   // 松手减速步长：加速时间的 2 倍
@@ -71,7 +78,12 @@ void EXTI9_5_IRQHandler(void)
 				Target_Speed-=dir*SPEED_ACCEL;
 			}
 			Target_Speed=Target_Speed>SPEED_Y?SPEED_Y:(Target_Speed<-SPEED_Y?(-SPEED_Y):Target_Speed);//限幅
-			
+
+			/* 60cm 停车后位置保持：只在不接受方向指令时接管目标速度。
+			 * hold_speed 已限幅 ±3，带 20 计数死区。 */
+			if (hold_active && dir == 0)
+				Target_Speed = hold_speed;
+
 			/*左右*/
 			if((Left==0)&&(Right==0))Turn_Speed=0;
 			if(Left==1)Turn_Speed+=30;	//左转
