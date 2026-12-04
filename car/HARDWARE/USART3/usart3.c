@@ -28,6 +28,7 @@ extern float Pitch;
 extern short gyroy;
 extern short gyroz;
 extern char stop;
+extern void Load(int moto1, int moto2);
 
 u8 Fore, Back, Left, Right;
 
@@ -54,6 +55,7 @@ volatile float hold_speed = 0.0f;
 static int32_t hold_left = 0, hold_right = 0;
 
 /* 连贯 1 状态机：0x13 一次启动整段动作。 */
+static volatile u8  estop_latched = 0;   /* 1=断动力，方向/距离/转向全部忽略 */
 static volatile u8  seq_active = 0;
 static volatile u8  seq_kind = 1;   /* 1=连贯1, 2=原路返回 */
 static volatile u8  seq_step = 0;
@@ -264,6 +266,7 @@ static void handle_line(char *s)
                 saved_speed = 0.0f;   /* 停止时不能把旧速度留到下一次 S1 */
                 saved_turn = 0.0f;
                 bt_run = 0;
+                estop_latched = 1;
                 move_active = 0;
                 turn_active = 0;
                 hold_active = 0;
@@ -275,10 +278,12 @@ static void handle_line(char *s)
                 stallLock = 0;
                 Fore = Back = Left = Right = 0;
                 apply_saved();
+                Load(0, 0);
                 send_report();
             }
             else if (s[1] == '1')
             {
+                estop_latched = 0;
                 bt_run = 1;
                 stallMs = 0;
                 stallCut = 0;
@@ -286,37 +291,6 @@ static void handle_line(char *s)
                 stallLock = 0;
                 apply_saved();
                 send_report();
-            }
-            break;
-        case 'Z':
-            saved_t = Pitch;
-            if (bt_run) Med_Angle = Pitch;
-            send_report();
-            break;
-        case 'R':
-            stop = 0;
-            stallMs = 0;
-            stallCut = 0;
-            stallCnt = 0;
-            stallLock = 0;
-            bt_run = 1;
-            apply_saved();
-            break;
-        case 'C':
-            odom_left = 0;
-            odom_right = 0;
-            break;
-        case 'E':
-            if (s[1] == '1')
-            {
-                bt_tele = 1;
-                bt_link_ticks = 500;      /* 约 5 s 心跳窗口 */
-                send_telemetry();         /* 主机发 E1 立即回一帧 */
-            }
-            else
-            {
-                bt_tele = 0;
-                bt_link_ticks = 0;
             }
             break;
         case '?':
@@ -480,12 +454,50 @@ static void seq_tick(void)
     }
 }
 
+static void emergency_stop(void)
+{
+    estop_latched = 1;
+    bt_run = 0;
+    move_active = 0;
+    turn_active = 0;
+    seq_active = 0;
+    hold_active = 0;
+    Fore = Back = Left = Right = 0;
+    saved_speed = 0.0f;
+    saved_turn = 0.0f;
+    stop = 1;
+    apply_saved();
+    Load(0, 0);              /* 立即断电机输出 */
+}
+
+static void emergency_start(void)
+{
+    estop_latched = 0;
+    bt_run = 1;
+    move_active = 0;
+    turn_active = 0;
+    seq_active = 0;
+    hold_active = 0;
+    Fore = Back = Left = Right = 0;
+    saved_speed = 0.0f;
+    saved_turn = 0.0f;
+    stop = 1;
+    apply_saved();
+    Target_Speed = 0.0f;
+    Turn_Speed = 0.0f;
+}
+
 static void handle_byte(u8 c)
 {
+    /* 0x15 立即断动力，0x16 恢复动力。 */
+    if (c == 0x15) { rx_len = 0; emergency_stop(); return; }
+    if (c == 0x16) { rx_len = 0; emergency_start(); return; }
+
     /* 0x13 = 连贯 1，0x14 = 连贯 2（原路返回）。 */
     if (c == 0x13 || c == 0x14)
     {
         rx_len = 0;
+        if (estop_latched) return;
         start_sequence(c == 0x13 ? 1 : 2);
         return;
     }
@@ -495,6 +507,7 @@ static void handle_byte(u8 c)
     if (c == 0x11 || c == 0x12)
     {
         rx_len = 0;
+        if (estop_latched) return;
         seq_active = 0;
         start_turn(c == 0x11);
         return;
@@ -504,33 +517,17 @@ static void handle_byte(u8 c)
     if (c == 0x09)
     {
         rx_len = 0;
+        if (estop_latched) return;
         seq_active = 0;
         turn_active = 0;
-        odom_left = 0;
-        odom_right = 0;
-        move_target = 7000;
-        Fore = 1;
-        Back = 0;
-        Left = Right = 0;
-        stallMs = 0;
-        stallCut = 0;
-        stallCnt = 0;
-        stallLock = 0;
-        saved_speed = 0.0f;
-        saved_turn = 0.0f;
-        bt_run = 1;
-        move_active = 1;
-        move_ticks = 0;
-        apply_saved();
-        Target_Speed = 0.0f;
-        Turn_Speed = 0.0f;
+        start_distance_back(7000);
         return;
     }
 
-    /* 单字节遥控永远优先：即使前面有半截文本，也不能吞掉方向/停止。 */
     if (c == 0x00 || c == 0x01 || c == 0x03 || c == 0x05 || c == 0x07)
     {
         rx_len = 0;                       /* 丢弃未完成的文本行 */
+        if (estop_latched) return;
         move_active = 0;
         turn_active = 0;
         hold_active = 0;
@@ -540,15 +537,6 @@ static void handle_byte(u8 c)
         Back = (c == 0x05);
         Left = (c == 0x03);
         Right = (c == 0x07);
-        if (c != 0x00 && !bt_run)         /* 方向键自动恢复运行 */
-        {
-            bt_run = 1;
-            stallLock = 0;
-            stallCut = 0;
-            stallMs = 0;
-            stallCnt = 0;
-            apply_saved();
-        }
         return;
     }
     if (c == '\r') return;
@@ -625,7 +613,7 @@ void uart3_init(u32 bound)
     tx_head = tx_tail = 0;
     rx_len = 0;
     bt_run = 1;
-    bt_tele = 0;              /* 等主机/控制台的 E1 心跳 */
+    bt_tele = 1;              /* 遥测常开 */
     bt_link_ticks = 0;
     odom_left = 0;
     odom_right = 0;
