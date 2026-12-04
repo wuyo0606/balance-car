@@ -152,6 +152,17 @@ g_mpu_ok                                                    // 陀螺仪读数�
 - 工具链：AC6（ARMCLANG 6.16），设备 STM32F103C8。
 - 新增了 `.c` 文件后，如果 Keil 里看不到，右键工程 → Manage Project Items → 把文件加进 App 组。
 
+### ⚠️ 重要：CI 的 build 检查对 Keil 工程是「假绿」
+
+本工程是 Keil 工程（`.uvprojx`），而仓库的 `.github/scripts/build.sh` 只识别
+`platformio.ini / Makefile / CMakeLists.txt / package.json` 四种构建方式，
+**本工程四个都不匹配，CI 的 build job 会直接"跳过编译"并打一条 notice 就标绿**。
+
+也就是说：**PR 上的 build 绿了 ≠ 代码真的能编过。**
+
+结论：**"能不能编译过"只能靠你自己在 Keil 里点 Build 确认**，CI 不兜底。
+提交前务必本地 Build 通过，别指望 GitHub 帮你拦编译错误。
+
 ---
 
 ## 7. 怎么上传（GitHub 协作，两人不打架）
