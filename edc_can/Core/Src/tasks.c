@@ -1,16 +1,54 @@
 #include "tasks.h"
-#include "app.h"   /* g_ax/g_ay/g_mpu_ok、BT_SendLine、Buzzer_Beep（本文件唯一新增的头文件） */
+#include "app.h"   /* g_ax/g_ay/g_mpu_ok、BT_SendLine、Buzzer_Beep */
 
 static TaskID s_mode = TASK_NONE;
+
+/* 第 1 项的私有函数，提前声明：Tasks_SetMode 里要用 */
+static uint8_t Task1_Leave(void);
+static void    Task1_Reset(void);
+
+/* n 短声，声间留 70 ms 空隙，否则连成一片听不出是几声。 */
+static void BeepN(uint8_t n, uint16_t ms)
+{
+  uint8_t i;
+  for (i = 0; i < n; i++)
+  {
+    Buzzer_Beep(ms);
+    if ((uint8_t)(i + 1u) < n) HAL_Delay(70);
+  }
+}
 
 void Tasks_Init(void)
 {
   s_mode = TASK_NONE;
 }
 
+/* 切模式。这里集中做三件最容易漏的事：
+ *
+ *   1. 离开第 1 项时补一条 S0。终止卡之外没有别的"退出"入口，如果从第 1 项
+ *      直接换卡进第 2 项而不发 S0，车会一直平衡下去，没人能停。
+ *   2. 命中终止卡时无论前面是什么模式都发一次 S0（S0 幂等，重发无害）。
+ *   3. 重进第 1 项 / 标定模式时清内部状态 —— 重插同一张卡就等于"重来一遍"。
+ *
+ * S0 只发一次：两条来源（离开第 1 项、终止卡）合并成一个 stop_car 标志，
+ * 避免一次切模式给车发两遍停止。 */
 void Tasks_SetMode(TaskID id)
 {
+  uint8_t stop_car = 0;
+
+  if (id == TASK_STOP)          /* 终止卡：发完 S0 立刻回落无任务 */
+  {
+    stop_car = 1;
+    id = TASK_NONE;
+  }
+  if (s_mode == TASK_1 && Task1_Leave()) stop_car = 1;
+
+  if (stop_car) BT_SendLine("S0");
+
   s_mode = id;
+
+  if (id == TASK_1)   Task1_Reset();
+  if (id == TASK_CAL) TaskCal_Reset();
 }
 
 TaskID Tasks_GetMode(void)
@@ -18,26 +56,43 @@ TaskID Tasks_GetMode(void)
   return s_mode;
 }
 
-/* 颜色 → 题目 映射。
+/* ============================================================
+ * 双色序列 → 模式
  *
- * ★ 注意「黄色」：TCS34725 的判色枚举只有 黑/白/红/绿/蓝 + UNKNOWN，
- *   没有 YELLOW。黄色卡纸会被判成 UNKNOWN。
- *   本框架约定：UNKNOWN = 黄色 = 第 4 项（自主避障）。
- *   若实测发现「判色失败」也误判成 UNKNOWN 导致误切第 4 项，
- *   应在 tcs34725.c 的 color_classify() 里补一个 YELLOW 分支，
- *   再回到这里把 YELLOW 单独映射，别让 UNKNOWN 承担双重含义。 */
-TaskID Task_FromColor(ColorID c)
+ *   绿 → 红   标定          蓝 → 红   第 3 项
+ *   绿 → 白   第 1 项        蓝 → 白   第 4 项
+ *   绿 → 黑   第 2 项        蓝 → 黑   第 5 项
+ *   绿 → 蓝   终止
+ *
+ * 蓝 出现在两个位置，是这张表唯一的"不对称"：
+ *   它既能当 A（蓝行三题），又是绿行的 B（终止卡）。
+ *   这不是笔误 —— 终止卡必须用已确认能判稳的颜色，绿和蓝是最稳的两个；
+ *   而"蓝 → 绿"这种反向读法不在表里（蓝行的 B 只认红/白/黑），所以拔卡
+ *   不会把 绿→蓝 读成"蓝→绿"再触发任何模式。
+ * ============================================================ */
+TaskID Task_FromCard(ColorID a, ColorID b)
 {
-  switch (c)
+  if (a == GREEN)
   {
-    case RED:     return TASK_1;
-    case GREEN:   return TASK_2;
-    case BLUE:    return TASK_3;
-    case UNKNOWN: return TASK_4;   /* 黄色卡 = UNKNOWN = 第 4 项 */
-    case WHITE:   return TASK_5;
-    case BLACK:   return TASK_STOP;
-    default:      return TASK_NONE;
+    if (b == RED)   return TASK_CAL;    /* 绿 → 红：陀螺仪标定 */
+    if (b == WHITE) return TASK_1;      /* 绿 → 白：第 1 项 */
+    if (b == BLACK) return TASK_2;      /* 绿 → 黑：第 2 项 */
+    if (b == BLUE)  return TASK_STOP;   /* 绿 → 蓝：终止 */
   }
+  else if (a == BLUE)
+  {
+    if (b == RED)   return TASK_3;      /* 蓝 → 红：第 3 项 */
+    if (b == WHITE) return TASK_4;      /* 蓝 → 白：第 4 项 */
+    if (b == BLACK) return TASK_5;      /* 蓝 → 黑：第 5 项 */
+  }
+  return TASK_NONE;
+}
+
+/* 只有绿和蓝能当第一段：无卡时的黑/白/红/UNKNOWN 一个都不行。
+ * 这一条是整套判定的地基，改之前先想清楚无卡噪声会读到什么。 */
+uint8_t Card_IsFirst(ColorID c)
+{
+  return (c == GREEN || c == BLUE) ? 1u : 0u;
 }
 
 void Tasks_Loop(void)
@@ -49,6 +104,7 @@ void Tasks_Loop(void)
     case TASK_3: Task3_Loop(); break;
     case TASK_4: Task4_Loop(); break;
     case TASK_5: Task5_Loop(); break;
+    case TASK_CAL: TaskCal_Loop(); break;   /* 陀螺仪标定 */
     case TASK_STOP:
     case TASK_NONE:
     default: break;
@@ -56,84 +112,172 @@ void Tasks_Loop(void)
 }
 
 /* ============================================================
- * 5 个任务空壳 —— 队友填实现
+ * 陀螺仪标定 + 5 个任务 —— 任务实现写在这里
  * 每项的技术要点写在 TODO 里，模块接口见 README.md / 各 .h。
  * ============================================================ */
+
+/* ============================================================
+ * 陀螺仪标定（独立模式，绿→红 卡进入）
+ *
+ * 为什么单独成模式，而不是像原来那样塞在 Task1_Loop 里：
+ *   原做法要求"插第 1 项卡的那一瞬间罐已经拿稳"——人正在摆罐，手一动就重采，
+ *   任务卡在标定里出不来。拆成独立模式后，标定在插标定卡时完成，进第 1 项
+ *   只剩"读参考向量 + 判姿态"，插卡即可用。
+ *
+ * 产物：一根板面内的"正立方向"向量 (rx, ry)，只存在 RAM 里，掉电丢失，
+ *   每次上电要重标一次（1 s）。
+ *   TODO: 若要上电即用，可把 (rx, ry) 写进 Flash 跳过标定卡。
+ *
+ * 前提：标定那一刻罐必须是本题的初始姿态（第 1 项 = 竖直拿着、罐底朝地）。
+ *   标定成功长响一声，听到再插第 1 项卡。
+ * ============================================================ */
+
+#define CAL_N          20      /* 20 Hz × 20 = 1 s 采样 */
+#define CAL_SPREAD     0.40f   /* 期间单轴峰峰值 > 0.4 g = 手在动，重来 */
+#define CAL_MIN_R2     0.25f   /* 板面内重力模长 < 0.5 g = 板子没竖直，重来 */
+#define CAL_BEEP_MS    150     /* 成功：长响一声，和"切模式"的短声区分 */
+
+static float    s_cal_sum_x, s_cal_sum_y;                          /* 采样累加 */
+static float    s_cal_min_x, s_cal_max_x, s_cal_min_y, s_cal_max_y; /* 峰峰值 */
+static uint8_t  s_cal_n;                                           /* 已采样点数 */
+static uint32_t s_cal_tick;                                        /* 采样节拍 */
+static float    s_cal_rx, s_cal_ry, s_cal_r2;                      /* 标定结果 */
+static uint8_t  s_cal_ok;                                          /* 1 = 有效 */
+
+void TaskCal_Reset(void)
+{
+  s_cal_n     = 0;
+  s_cal_sum_x = 0.0f;
+  s_cal_sum_y = 0.0f;
+  s_cal_min_x = 0.0f;
+  s_cal_max_x = 0.0f;
+  s_cal_min_y = 0.0f;
+  s_cal_max_y = 0.0f;
+  s_cal_rx    = 0.0f;
+  s_cal_ry    = 0.0f;
+  s_cal_r2    = 0.0f;
+  s_cal_ok    = 0;
+  s_cal_tick  = HAL_GetTick();
+}
+
+uint8_t TaskCal_Ready(void)
+{
+  return s_cal_ok;
+}
+
+/* 板面内重力在"正立方向"上的投影：正立 ≈ +1，倒置 ≈ −1，侧躺 ≈ 0。
+ * 不做开方：p 就是 cos(罐轴与正立方向的夹角)，阈值直接按角度定，见第 1 项注释。 */
+uint8_t TaskCal_Project(float ax, float ay, float *p)
+{
+  if (!s_cal_ok || s_cal_r2 < CAL_MIN_R2) return 0;
+  if (p) *p = (ax * s_cal_rx + ay * s_cal_ry) / s_cal_r2;
+  return 1;
+}
+
+void TaskCal_Loop(void)
+{
+  uint32_t now;
+  float rx, ry, r2;
+  uint8_t still;
+
+  if (s_cal_ok) return;                 /* 已标好：停手，等重进模式时再清 */
+
+  if (!g_mpu_ok)                        /* 数据没来，从头开始 */
+  {
+    TaskCal_Reset();
+    return;
+  }
+
+  now = HAL_GetTick();
+  if (now - s_cal_tick < 50u) return;   /* 跟 20 Hz 的刷新对齐 */
+  s_cal_tick = now;
+
+  if (s_cal_n == 0)
+  {
+    s_cal_min_x = s_cal_max_x = g_ax;
+    s_cal_min_y = s_cal_max_y = g_ay;
+  }
+  if (g_ax < s_cal_min_x) s_cal_min_x = g_ax;
+  if (g_ax > s_cal_max_x) s_cal_max_x = g_ax;
+  if (g_ay < s_cal_min_y) s_cal_min_y = g_ay;
+  if (g_ay > s_cal_max_y) s_cal_max_y = g_ay;
+  s_cal_sum_x += g_ax;
+  s_cal_sum_y += g_ay;
+  s_cal_n++;
+
+  if (s_cal_n < CAL_N) return;
+
+  rx = s_cal_sum_x / (float)CAL_N;
+  ry = s_cal_sum_y / (float)CAL_N;
+  r2 = rx * rx + ry * ry;
+  still = ((s_cal_max_x - s_cal_min_x) < CAL_SPREAD) &&
+          ((s_cal_max_y - s_cal_min_y) < CAL_SPREAD);
+
+  if (r2 < CAL_MIN_R2 || !still)
+  {
+    /* 板子没竖直，或者手在动：这批点作废，悄悄重来。
+     * 失败不响铃 —— 人刚开始摆罐时这是常态，响多了现场就没人当回事。 */
+    s_cal_n     = 0;
+    s_cal_sum_x = 0.0f;
+    s_cal_sum_y = 0.0f;
+    return;
+  }
+
+  s_cal_rx = rx;
+  s_cal_ry = ry;
+  s_cal_r2 = r2;
+  s_cal_ok = 1;
+  BeepN(1, CAL_BEEP_MS);   /* 长响一声 = 标定完成，可以插第 1 项卡了 */
+}
 
 /* ============================================================
  * 第 1 项 · 倒置启动与稳定保持（15 分）
  * 罐倒置 ≥1 s → 发「启动」；6 s 内松手，车自己稳 10 s；再次倒置 → ≤1 s 内发「停止」。
  * 用到的模块：MPU6050（读加速度判姿态）+ 蓝牙（发命令给车）。
  *
- * ── 一、判「正立/倒置」用哪个轴？—— 不写死，进任务时现场标定 ──
- * mpu6050.c 是按「芯片平放」标定的：重力在 Z 轴（az≈±1，ax≈ay≈0）。
- * 罐里板子是竖直放的，板面与重力平行：重力落在 X-Y 平面内，az≈0。
- * 但「落在 X 还是 Y、正还是负」只取决于板子在罐里的装配角度，代码里看不出来；
- * 猜错就是「倒置永远判不出来」或「正立也算倒置」，现场极难查。
- * 所以这里不写死轴：进任务先采样 1 s，把「正立时的重力方向」记成板面内参考
- * 向量 (s_rx, s_ry)，之后每拍算投影
+ * ── 一、判「正立/倒置」——用标定得到的参考方向，不写死轴 ──
+ * mpu6050.c 是按「芯片平放」标定的：重力在 Z 轴（az≈±1）。罐里板子是竖直贴壁
+ * 放的，板面与重力平行，重力落在 X-Y 平面内（az≈0）。但「落在 X 还是 Y、正负
+ * 如何」只取决于装配角度，代码里看不出来，猜错就是"倒置永远判不出来"。
+ * 所以参考方向交给 TaskCal 模式现场标定，这里只算投影 p。
  *
- *        p = (ax*rx + ay*ry) / (rx² + ry²)
- *
- * 正立 p≈+1，倒置 p≈−1，罐被碰倒/侧躺 p≈0。不写死轴，也不用开方。
- * ★ 前提：开始标定时罐是正立的（比赛流程就是上电→60 s 内连上→再动手倒置，成立）。
- *   标定完成会短响一声，听到响声再动手。
- *
- * ── 二、阈值（p 的物理含义 = cos(罐轴与正立方向的夹角)）──
- *    p > +0.35  ≈ 偏离正立 < 70°   → 判「正立」
- *    p < −0.55  ≈ 偏离正立 > 123°  → 判「倒置」
- *    中间是过渡带，两边都不判——手把罐子翻过去的那两三百毫秒正好落在带子里，
- *    不会在过渡姿态上误触发。
+ * ── 二、阈值（p = cos(罐轴与正立方向的夹角)）──
+ *    p > +0.35  偏离正立 < 70°   → 正立
+ *    p < −0.55  偏离正立 > 123°  → 倒置
+ *    中间是过渡带：手翻罐那两三百毫秒正好落在里面，不会误触发。
  *
  * ── 三、蓝牙命令：车端认 S1=启动 / S0=停止 ──
- *    依据《蓝牙联调与主机固件说明》(2026-12-02 实测)：命令行以 \n 结尾，或静默
- *    40 ms 自动执行；遥测开关是 E1/E0。BT_SendLine 自动补 \r\n。
- *    TODO: 车端固件换版本后先复验这两条命令（发 "?" 应能回参数表）。
+ *    依据《蓝牙联调与主机固件说明》(2026-12-02 实测)：命令行以 \n 结尾，
+ *    或静默 40 ms 自动执行；BT_SendLine 自动补 \r\n。
+ *    TODO: 车端固件换版本后先复验（发 "?" 应能回参数表）。
  * ============================================================ */
 
-/* ---- 第 1 项的私有参数 ---- */
-#define T1_HOLD_MS    1000u   /* 倒置要保持多久才算「启动」（题面 ≥1 s） */
-#define T1_STOP_MS     150u   /* 再次倒置确认多久就发停止（题面 ≤1 s，留足余量） */
-#define T1_UP_MS       300u   /* 回到正立确认多久才允许下一动作（防手抖） */
-#define T1_CAL_N        20    /* 标定采样点数：20 Hz × 20 = 1 s */
-#define T1_CAL_SPREAD  0.40f  /* 标定期间单轴峰峰值 > 0.4 g = 手在动，重来 */
-#define T1_INV_P      (-0.55f)/* 投影 < 此值 = 倒置 */
-#define T1_UP_P        (0.35f)/* 投影 > 此值 = 正立 */
-#define T1_BEEP          1    /* 标定完成 / 发命令时短响一声，方便现场判断 */
+#define T1_HOLD_MS    1000u    /* 倒置保持多久算「启动」（题面 ≥1 s） */
+#define T1_STOP_MS     150u    /* 再次倒置确认多久发停止（题面 ≤1 s，留足余量） */
+#define T1_UP_MS       300u    /* 回正确认多久才允许下一动作（防手抖） */
+#define T1_INV_P      (-0.55f) /* 投影 < 此值 = 倒置 */
+#define T1_UP_P        (0.35f) /* 投影 > 此值 = 正立 */
+#define T1_NOCAL_BEEP     3    /* 没标定过：三短声，车一动不动 */
 
-#define T1_CMD_START   "S1"   /* 车端固件：启动 */
-#define T1_CMD_STOP    "S0"   /* 车端固件：停止 */
+#define T1_CMD_START   "S1"    /* 车端固件：启动 */
+#define T1_CMD_STOP    "S0"    /* 车端固件：停止 */
 
-/* ---- 第 1 项的私有状态 ---- */
 enum {
-  T1_S_CAL = 0,   /* 标定：记录「正立」时的重力方向 */
-  T1_S_IDLE,      /* 正立待机：等「倒置保持 ≥1 s」 */
-  T1_S_RUN,       /* 已发 S1：等罐回到正立（这期间再倒置不算命令） */
-  T1_S_ARMED,     /* 已启动且已回正：等下一次倒置 → 发 S0 */
-  T1_S_WAIT_UP    /* 已发 S0：等回正后才允许重新计 1 s */
+  T1_S_IDLE = 0,   /* 正立待机：等「倒置保持 ≥1 s」 */
+  T1_S_RUN,        /* 已发 S1：等罐回正，这期间再倒置不算命令 */
+  T1_S_ARMED,      /* 已启动且已回正：等下一次倒置 → 发 S0 */
+  T1_S_WAIT_UP     /* 已发 S0：等回正后才允许重新计 1 s */
 };
 
-static uint8_t  s_t1_state = T1_S_CAL;
-static uint8_t  s_t1_cal_n;                        /* 已采样点数 */
-static float    s_t1_sum_x, s_t1_sum_y;            /* 采样累加 */
-static float    s_t1_min_x, s_t1_max_x;            /* 标定期 X 的峰峰值 */
-static float    s_t1_min_y, s_t1_max_y;            /* 标定期 Y 的峰峰值 */
-static float    s_t1_rx, s_t1_ry, s_t1_r2;         /* 标定结果：正立方向 + 模长平方 */
-static uint8_t  s_t1_cal_ok;                       /* 1 = 标定有效，可以判姿态 */
-static uint32_t s_t1_tick;                         /* 当前条件的计时起点 */
-static uint32_t s_t1_cal_tick;                     /* 标定采样节拍 */
-static uint8_t  s_t1_hold_on;                      /* 上一拍条件是否成立（算持续时间用） */
+static uint8_t  s_t1_state = T1_S_IDLE;
+static uint32_t s_t1_tick;
+static uint8_t  s_t1_hold_on;
+static uint8_t  s_t1_nocal_beeped;   /* 三短声只响一次，别每拍都响 */
+static uint8_t  s_t1_cmd_on;         /* 1 = 已发 S1 且还没发 S0 */
 
-/* 板面内重力在「正立参考方向」上的投影：正立≈+1，倒置≈−1 */
-static float T1_Proj(void)
-{
-  if (!s_t1_cal_ok || s_t1_r2 < 0.25f) return 0.0f;  /* 没标定好 = 什么都不判 */
-  return (g_ax * s_t1_rx + g_ay * s_t1_ry) / s_t1_r2;
-}
-
-/* 条件已持续多少毫秒：cond 连续为真就累加，中间断一次立刻归零重来。
- * 用时间而不是计数——app.c 是 20 Hz 刷新加速度，但主循环远比 20 Hz 快，
- * 数拍子会把「保持 1 s」算成几十毫秒。 */
+/* 条件已持续多少毫秒：连续为真才累加，断一次立刻归零重来。
+ * 用时间而不是拍数 —— 主循环远比 20 Hz 的加速度刷新快，数拍子会把「1 s」
+ * 算成几十毫秒。 */
 static uint32_t T1_Hold(uint8_t cond)
 {
   uint32_t now = HAL_GetTick();
@@ -150,128 +294,84 @@ static void T1_Enter(uint8_t st)
   s_t1_tick    = HAL_GetTick();
 }
 
-/* 清空标定累加器（把 min/max 重置到当前值，避免用到上一轮的极值） */
-static void T1_CalReset(void)
+/* 离开第 1 项时调用：返回 1 = 车还在跑，需要补一条 S0。
+ * 无论返回什么，内部状态都会复位。 */
+static uint8_t Task1_Leave(void)
 {
-  s_t1_cal_n = 0;
-  s_t1_sum_x = 0.0f;
-  s_t1_sum_y = 0.0f;
-  s_t1_min_x = s_t1_max_x = g_ax;
-  s_t1_min_y = s_t1_max_y = g_ay;
-  s_t1_cal_ok = 0;
+  uint8_t run = s_t1_cmd_on;
+  s_t1_cmd_on  = 0;
+  s_t1_state   = T1_S_IDLE;
+  s_t1_hold_on = 0;
+  return run;
 }
 
-/* 发一行命令给车。
- * TODO: 若现场发现命令偶发丢失（10 Hz 遥测把 9600 波特的带宽占满，见
- *       《蓝牙联调》踩坑表「E0 不生效、T1.3 变成 T1.0」那一条），
- *       两条路：① 发命令前先发 "E0" 关遥测，代价是 OLED 上遥测停更；
- *               ② 这里连发 2 遍（S1/S0 都是幂等的，重发没有副作用）。 */
-static void T1_SendCmd(const char *cmd)
+/* 进入/重进第 1 项：状态复位。标定结果不动（那是标定模式的产物）。 */
+static void Task1_Reset(void)
 {
-  BT_SendLine(cmd);
+  s_t1_state        = T1_S_IDLE;
+  s_t1_hold_on      = 0;
+  s_t1_nocal_beeped = 0;
+  s_t1_tick         = HAL_GetTick();
 }
 
 void Task1_Loop(void)
 {
   float p;
 
-  /* 陀螺仪这一拍没读到：姿态无从判断。标定作废，等数据恢复后重新标。 */
-  if (!g_mpu_ok)
+  /* 没标定过：拒绝启动，三短声提示一次，车一动不动。
+   * 宁可不动，也不能拿没标定的姿态去猜正反 —— 猜反了会一进待机就发 S1。 */
+  if (!TaskCal_Ready())
   {
-    T1_CalReset();
-    if (s_t1_state != T1_S_CAL) T1_Enter(T1_S_CAL);
+    if (!s_t1_nocal_beeped)
+    {
+      s_t1_nocal_beeped = 1;
+      BeepN(T1_NOCAL_BEEP, 50);
+    }
     return;
   }
 
-  p = T1_Proj();
+  if (!g_mpu_ok) return;                        /* 这一拍没读到，先跳过 */
+  if (!TaskCal_Project(g_ax, g_ay, &p)) return; /* 参考向量失效，等它恢复 */
 
   switch (s_t1_state)
   {
-    /* ---------- 标定：攒 20 个点（1 s），要求期间板子基本不动 ---------- */
-    case T1_S_CAL:
-      if (HAL_GetTick() - s_t1_cal_tick < 50u) return;   /* 跟着 20 Hz 走 */
-      s_t1_cal_tick = HAL_GetTick();
-
-      if (s_t1_cal_n == 0) T1_CalReset();                /* 第一拍初始化 min/max */
-      if (g_ax < s_t1_min_x) s_t1_min_x = g_ax;
-      if (g_ax > s_t1_max_x) s_t1_max_x = g_ax;
-      if (g_ay < s_t1_min_y) s_t1_min_y = g_ay;
-      if (g_ay > s_t1_max_y) s_t1_max_y = g_ay;
-      s_t1_sum_x += g_ax;
-      s_t1_sum_y += g_ay;
-      s_t1_cal_n++;
-
-      if (s_t1_cal_n >= T1_CAL_N)
-      {
-        float rx = s_t1_sum_x / (float)T1_CAL_N;
-        float ry = s_t1_sum_y / (float)T1_CAL_N;
-        float r2 = rx * rx + ry * ry;
-        uint8_t still = ((s_t1_max_x - s_t1_min_x) < T1_CAL_SPREAD) &&
-                        ((s_t1_max_y - s_t1_min_y) < T1_CAL_SPREAD);
-
-        if (r2 < 0.25f)
-        {
-          /* 板面内重力不到 0.5 g：板子没竖起来（平放/躺着），等它竖好再标 */
-          T1_CalReset();
-        }
-        else if (!still)
-        {
-          /* 标定期间手在动，数据不可信，重来 */
-          T1_CalReset();
-        }
-        else
-        {
-          s_t1_rx    = rx;
-          s_t1_ry    = ry;
-          s_t1_r2    = r2;
-          s_t1_cal_ok = 1;
-#if T1_BEEP
-          Buzzer_Beep(60);        /* 响一声 = 标定完成，现在可以倒罐了 */
-#endif
-          T1_Enter(T1_S_IDLE);
-        }
-      }
-      return;
-
     /* ---------- 待机：等「倒置」持续 ≥1 s ---------- */
     case T1_S_IDLE:
       if (T1_Hold(p < T1_INV_P) >= T1_HOLD_MS)
       {
-        T1_SendCmd(T1_CMD_START);
-#if T1_BEEP
-        Buzzer_Beep(60);
-#endif
+        BT_SendLine(T1_CMD_START);
+        s_t1_cmd_on = 1;
+        BeepN(1, 60);
         T1_Enter(T1_S_RUN);
       }
       return;
 
-    /* ---------- 已发启动：等罐回正，再武装停止判据 ---------- *
-     * 为什么必须等回正：队员可能还举着罐（题面允许 6 s 内松手），
-     * 此时罐还是倒的；若一进 RUN 就判倒置，会立刻再发一次命令。 */
+    /* ---------- 已发启动：等罐回正，再武装停止判据 ----------
+     * 为什么必须等回正：队员可能还举着罐（题面允许 6 s 内松手），此时罐还是倒的；
+     * 一进 RUN 就判倒置会立刻再发一次命令，启动完自己把自己停掉。 */
     case T1_S_RUN:
       if (T1_Hold(p > T1_UP_P) >= T1_UP_MS) T1_Enter(T1_S_ARMED);
       return;
 
-    /* ---------- 已武装：再倒置 → 停止（题面要求 ≤1 s 退出，这里 150 ms） ---------- */
+    /* ---------- 已武装：再倒置 → 停止（题面 ≤1 s，这里 150 ms） ---------- */
     case T1_S_ARMED:
       if (T1_Hold(p < T1_INV_P) >= T1_STOP_MS)
       {
-        T1_SendCmd(T1_CMD_STOP);
-#if T1_BEEP
-        Buzzer_Beep(60);
-#endif
+        BT_SendLine(T1_CMD_STOP);
+        s_t1_cmd_on = 0;
+        BeepN(1, 60);
         T1_Enter(T1_S_WAIT_UP);
       }
       return;
 
-    /* ---------- 已发停止：等回正 ---------- *
-     * 不等就会出事：罐还倒着，1 s 后又被判成「倒置保持 1 s」，车会自己再启动。 */
+    /* ---------- 已发停止：等回正 ----------
+     * 不等就会出事：罐还倒着，1 s 后又被判成「倒置保持 1 s」，车自己再启动。 */
     case T1_S_WAIT_UP:
       if (T1_Hold(p > T1_UP_P) >= T1_UP_MS) T1_Enter(T1_S_IDLE);
       return;
 
     default:
-      T1_Enter(T1_S_CAL);
+      T1_Enter(T1_S_IDLE);
       return;
   }
 }
