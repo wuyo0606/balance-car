@@ -10,6 +10,9 @@
 
 **框架 = 工具箱齐备 + 题目留空。** 你要做的只有一件事：打开 `Core/Src/tasks.c`，往 `Task1_Loop()` ~ `Task5_Loop()` 里填对应题目的逻辑。选题（插卡识别颜色 → 切任务）已经写好了，不用你管。
 
+> 选题机制的完整说明（哪个颜色组合 = 哪个模式、状态机四条规则、蜂鸣含义、排查表）
+> 见 **`docs/CARD-MODES.md`**。改颜色判定或加新组合之前先读它。
+
 ---
 
 ## 1. 模块与引脚速查表
@@ -22,7 +25,7 @@
 | 激光 VL53L1X | SCL / SDA / XSHUT / GPIO1 | PB10 / PB11 / PB12 / PB13 | I2C2 | 0x29 |
 | 陀螺仪 MPU6050 | SCL / SDA | PB10 / PB11 | I2C2 | 0x68 |
 | 灯带 WS2812 | DIN | PB9 | 单总线 | GRB 顺序 |
-| 蜂鸣器 | I/O | PA8 | GPIO | 有源，**低电平响** |
+| 蜂鸣器 | I/O | PA8 | GPIO | 有源，**低电平响**（见 buzzer.c 的 BUZ_ACTIVE_HIGH） |
 
 **总线拆分（关键）**：TCS34725 单独占 **I2C1**；OLED + 激光 + 陀螺仪共用 **I2C2**。
 激光和颜色地址都是 0x29，但因为分在两条总线，**互不冲突**——这就是当初拆两条 I2C 的原因。
@@ -76,6 +79,10 @@ ws2812_off();           // 全灭
 ```c
 Buzzer_On();  Buzzer_Off();  Buzzer_Beep(ms);   // ms 毫秒响一下（阻塞）
 ```
+
+> **极性**：这只模块实测是 **低电平响**（`BUZ_ACTIVE_HIGH = 0`）。
+> 换模块若又出现"一上电就响"，只翻 `buzzer.c` 里的 `BUZ_ACTIVE_HIGH`，
+> 别去改 `Buzzer_On/Off` 的函数体。
 
 ### 全局状态 `app.h`（任务里直接读）
 ```c
@@ -162,6 +169,42 @@ g_mpu_ok                                                    // 陀螺仪读数�
 
 结论：**"能不能编译过"只能靠你自己在 Keil 里点 Build 确认**，CI 不兜底。
 提交前务必本地 Build 通过，别指望 GitHub 帮你拦编译错误。
+
+### 6.1 没有 Keil 的机器：GCC + make（2026-12-05 加入）
+
+工程里补了一套 GNU 构建，不需要 Keil、不需要 License，纯命令行：
+
+```
+edc_can/Makefile                      GCC 构建脚本（含 C++，VL53L1X 那几个 .cpp）
+edc_can/Startup/startup_stm32f103xb_gcc.s   GNU 语法的启动文件（Keil 那份是 ARM 语法）
+edc_can/STM32F103C8TX_FLASH.ld        链接脚本（64K Flash / 20K RAM）
+edc_can/openocd.cfg                   ST-Link 烧录配置
+```
+
+编译（把工具链 bin 加进 PATH 即可）：
+
+```bash
+export PATH="/d/stm32/tools/toolchain/mingw64/bin:$PATH"
+cd edc_can && make -j4
+# → build/MasterCar.elf / .hex / .bin
+```
+
+烧录（**注意 `reset_config none`，不能沿用 cfg 里的 `srst_only`**）：
+
+```bash
+openocd -f openocd.cfg -c "reset_config none" \
+        -c "init; reset halt; flash write_image erase build/MasterCar.elf" -c shutdown
+```
+
+- 板子没接 NRST 时，`srst_only` 会导致 `timeout waiting for algorithm`，写 flash 必失败；
+  改成软复位后一次通过。
+- 烧完读回校验（`dump_image` 后用 `md5sum` 对比 `.bin`）比看 openocd 的 "Programming
+  Finished" 更可靠 —— 有些情况下它只打一句 erase 范围就退出，其实已经写好了。
+- 实测占用：FLASH 22.6 KB / 64 KB，RAM 3.4 KB / 20 KB，离 MDK-Lite 的 32 KB 限制也不远。
+
+> **不要把 Makefile 放到仓库根目录。** CI 的 `build.sh` 只认**根目录**的 Makefile，
+> 放到根目录它会真的跑 `make`，而 runner 上没有 `arm-none-eabi-gcc`，CI 立刻变红。
+> 放在 `edc_can/` 下，CI 仍然按"没有构建配置"跳过，和以前一样。
 
 ---
 
