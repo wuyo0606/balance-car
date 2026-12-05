@@ -5,17 +5,22 @@
  * 车端主控命令（单字节，见 car/HARDWARE/USART3/usart3.c 的 handle_byte）：
  *   0x16 = 启动 / 恢复动力（解除急停锁存）
  *   0x15 = 急停 / 断动力（锁存急停，方向/距离/转向全部忽略）
+ *   0x17 = 往返循环（第 2 项：车在 A/B 两点间自动往返）
+ *   0x18 = 计数 PASS（第 2 项：车端计数 +1）
  * 文本 S1/S0 是车端「调试台」用的文本命令，依赖 \r\n 凑行；蓝牙链路一丢字节
  * 就凑不齐行、命令丢失。罐端作为主控方必须发裸单字节，用 BT_SendByte()。
  * ============================================================ */
 #define CMD_START  0x16u
 #define CMD_STOP   0x15u
+#define CMD_LOOP   0x17u   /* 往返循环 */
+#define CMD_PASS   0x18u   /* 计数 PASS（车端 +1） */
 
 static TaskID s_mode = TASK_NONE;
 
-/* 第 1 项的私有函数，提前声明：Tasks_SetMode 里要用 */
+/* 第 1、2 项的私有函数，提前声明：Tasks_SetMode 里要用 */
 static uint8_t Task1_Leave(void);
 static void    Task1_Reset(void);
+static void    Task2_Reset(void);
 
 /* n 短声，声间留 70 ms 空隙，否则连成一片听不出是几声。 */
 static void BeepN(uint8_t n, uint16_t ms)
@@ -80,6 +85,7 @@ void Tasks_SetMode(TaskID id)
   s_mode = id;
 
   if (id == TASK_1)   Task1_Reset();
+  if (id == TASK_2)   Task2_Reset();
   if (id == TASK_CAL) TaskCal_Reset();
 }
 
@@ -433,13 +439,152 @@ void Task1_Loop(void)
   }
 }
 
-/* 第 2 项 · 过车计数（15 分）
- * 考「事件计数与对账」：车在 A/B 往返，激光检测到「通过」就发一个 PASS 事件，车累计显示；对账一致。
- * 用到的模块：VL53L1X（测距判「通过」）+ 蓝牙（发 PASS 计数）。
- * TODO: 用激光测距的变化沿判断「有车通过」→ PASS 计数 +1 → 蓝牙发计数。 */
+/* ============================================================
+ * 第 2 项 · 过车计数（15 分）
+ *
+ * 现场口径（2026-12-05 确定）：
+ *   - 布置：罐在 A/B 两点之间，激光测距**垂直**对着路线；车在 A/B 间往返，
+ *     每次横穿激光光束就算「通过一次」（单程 1 次、一个来回 2 次）。
+ *   - 计数：唯一检测源是罐。罐检测到「通过」→ 罐自己 +1，并发 0x18(PASS)
+ *     给车 → 车 +1。车完全被动，所以「车上计数 == 罐计数」天然成立。
+ *   - 启动/结束：插绿→黑卡进本项，罐发 0x17(往返循环) 让车开跑；
+ *     结束靠终止卡（绿→蓝），由 Tasks_SetMode 统一发 0x15 急停。
+ *
+ * ── 过车检测：距离「下陷 → 恢复」一个尖峰 = 一次通过 ──
+ *   激光平时测「路线另一侧」的背景距离 bg（墙/地面，或超出 1.3m 量程=无效）；
+ *   车横穿挡住光束，距离突然掉到近处（车体），车过后又弹回背景。
+ *   状态机只看两个沿：
+ *     远→近（下陷）= 车进入光束；近→远（恢复）= 车离开 = 一次通过 → 计数+1、发 PASS。
+ *
+ * ── 抗裁判转罐（±60°）──
+ *   转罐会改变背景（激光朝向变了）。靠两点兜住：
+ *   1. 背景 bg 低通跟踪，只在「远」时更新，车经过不会污染它；
+ *   2. 占用时长上下限：太短(<150ms)当噪声，太长(>3s)判「背景变了」，重新收敛 bg
+ *      而不计数 —— 车横穿只需 0.5~2s，转罐的持续偏移会被 >3s 挡住。
+ *   罐被转到漏检没关系（车被动、不会多计），要防的是「背景突变被误当通过」。
+ *
+ * ── 待实测标定的数（见 #define）──
+ *   T2_DROP_MM  下陷阈值：必须小于「背景 − 车体距离」。建议罐离路线 30~50cm，
+ *               车体约 30~50cm、下陷幅度大，200mm 阈值才稳。
+ *   T2_MAX_MS   最长占用：要大于最慢车速通过车体(20cm)的时间、小于转罐稳定时间。
+ * ============================================================ */
+
+#define T2_READ_MS      50u    /* 读距离周期；VL53 连续测距 50ms 一帧 */
+#define T2_DROP_MM      200u   /* 比背景近 200mm 以上 = 有车进入 */
+#define T2_MIN_MS       150u   /* 最短占用：<150ms 的下陷当噪声 */
+#define T2_MAX_MS       3000u  /* 最长占用：>3s 判为背景变了（转罐），不计 */
+#define T2_MIN_INTERVAL_MS 500u /* 两次计数最小间隔：0.5s 内不重复计数（防一辆车被扫多次） */
+#define T2_FAR_CONFIRM  2u     /* 连续 N 帧 far 才确认「车离开」，防单帧抖动误判离开 */
+
+static uint16_t s_t2_count = 0;        /* 罐端累计计数（= 车上计数） */
+static uint16_t s_t2_bg    = 0;        /* 背景距离(mm)，0 = 还没收敛 */
+static uint8_t  s_t2_near  = 0;        /* 0=远(无车) 1=近(车在光束内) */
+static uint32_t s_t2_near_since = 0;   /* 进入「近」的时刻 */
+static uint32_t s_t2_last_count = 0;   /* 上次计数时刻（0.5s 防重复） */
+static uint8_t  s_t2_far_cnt = 0;      /* 连续 far 帧数（离开去抖） */
+static uint32_t s_t2_tick  = 0;        /* 读距离节拍 */
+
+/* 进入/重进第 2 项：清计数与检测状态，并让车开始 A/B 往返。 */
+static void Task2_Reset(void)
+{
+  s_t2_count      = 0;
+  s_t2_bg         = 0;
+  s_t2_near       = 0;
+  s_t2_near_since = 0;
+  s_t2_last_count = 0;
+  s_t2_far_cnt    = 0;
+  s_t2_tick       = HAL_GetTick();
+
+  BT_SendByte(CMD_LOOP);   /* 0x17：车开始往返（在 0x16 启动之后发） */
+}
+
 void Task2_Loop(void)
 {
-  /* TODO */
+  uint16_t d;
+  int      rc;
+  uint8_t  far;
+  uint32_t now = HAL_GetTick();
+
+  if (now - s_t2_tick < T2_READ_MS) return;
+  s_t2_tick = now;
+
+  rc = VL53_ReadNow(&d);
+  if (rc == VL53_ERR_NO_DATA) return;      /* 这拍没新帧，跳过 */
+
+  /* 判「远 / 近」：
+   *   有效 且  >= bg−DROP → 远；有效 且 < bg−DROP → 近（车进入）；
+   *   无效（超量程/无信号）→ 远（没有近处物体）。
+   *   bg==0 是首帧未收敛：直接把这一帧当背景。 */
+  if (rc == VL53_OK)
+  {
+    if (s_t2_bg == 0) { s_t2_bg = d; far = 1; }
+    else              { far = ((int32_t)d >= (int32_t)s_t2_bg - (int32_t)T2_DROP_MM) ? 1u : 0u; }
+  }
+  else
+  {
+    far = 1;
+  }
+
+  /* 背景低通跟踪（只在「远」时更新；车在时是「近」、不会污染背景）。
+   * 明显变远直接跟上，明显变近折半收敛，8mm 死区滤抖动。 */
+  if (far && rc == VL53_OK)
+  {
+    if      ((int32_t)d > (int32_t)s_t2_bg + 8)  s_t2_bg = d;
+    else if ((int32_t)d < (int32_t)s_t2_bg - 8)  s_t2_bg = (uint16_t)(((uint32_t)s_t2_bg + (uint32_t)d) >> 1);
+  }
+
+  if (s_t2_near == 0)
+  {
+    /* 远 → 近：车进入光束 */
+    if (!far)
+    {
+      s_t2_near       = 1;
+      s_t2_near_since = now;
+      s_t2_far_cnt    = 0;
+    }
+  }
+  else
+  {
+    /* 近 → 远：车离开光束 = 一次通过。
+     * 两重防抖：
+     *   ① 连续 T2_FAR_CONFIRM 帧 far 才算「真离开」，防单帧测距抖动把
+     *      「车还在」误判成「离开」；
+     *   ② 距上次计数 < T2_MIN_INTERVAL_MS(0.5s) 不计，防一辆车
+     *      （前轮-车身-后轮 多段遮挡）在 0.5s 内被扫成多次。 */
+    if (far)
+    {
+      if (++s_t2_far_cnt >= T2_FAR_CONFIRM)
+      {
+        uint32_t dur = now - s_t2_near_since;
+        if (dur >= T2_MIN_MS && dur <= T2_MAX_MS)
+        {
+          if (now - s_t2_last_count >= T2_MIN_INTERVAL_MS)
+          {
+            s_t2_count++;
+            s_t2_last_count = now;
+            BT_SendByte(CMD_PASS);                 /* 0x18：车端计数 +1 */
+            BeepN(1, 30);                          /* 短响一声 = 计了一次 */
+            OLED_DrawString(0, 3, "N:");
+            OLED_DrawNum(24, 3, (int32_t)s_t2_count);
+            OLED_Flush();
+          }
+        }
+        s_t2_near    = 0;
+        s_t2_far_cnt = 0;
+      }
+    }
+    else
+    {
+      s_t2_far_cnt = 0;
+      /* 持续「近」超时：不是车，是背景变了（转罐/目标移走），重新收敛 */
+      if (now - s_t2_near_since > T2_MAX_MS)
+      {
+        s_t2_bg   = (rc == VL53_OK) ? d : 0;
+        s_t2_near = 0;
+        s_t2_far_cnt = 0;
+      }
+    }
+  }
 }
 
 /* 第 3 项 · 靠近即停（20 分）
